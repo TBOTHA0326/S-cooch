@@ -156,4 +156,34 @@ class SupabaseService {
       'paid_at': DateTime.now().toIso8601String(),
     }).eq('id', paymentId);
   }
+
+  // ── Trip Requests (Diversions) ────────────────────────────────────────────
+
+  static Future<void> createTripRequest(String tripId, String passengerId, String pickupLocation, double? diversionKm) async {
+    await _client.from('trip_requests').insert({
+      'trip_id': tripId,
+      'passenger_id': passengerId,
+      'pickup_location': pickupLocation,
+      'pickup_diversion_km': diversionKm,
+      'status': 'pending',
+      'created_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  static Future<List<RideRequest>> getPendingRequestsForTrip(String tripId) async {
+    final rows = await _client
+        .from('trip_requests')
+        .select()
+        .eq('trip_id', tripId)
+        .eq('status', 'pending')
+        .order('created_at', ascending: false);
+    return rows.map(RideRequest.fromMap).toList();
+  }
+
+  static Future<void> respondToTripRequest(String requestId, String status) async {
+    await _client.from('trip_requests').update({
+      'status': status,
+      'responded_at': DateTime.now().toIso8601String(),
+    }).eq('id', requestId);
+  }
 }

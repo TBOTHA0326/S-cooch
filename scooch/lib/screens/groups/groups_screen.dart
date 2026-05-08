@@ -197,7 +197,7 @@ class _RequestsSheet extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(req.passengerName, style: Theme.of(context).textTheme.titleMedium),
+                            Text(req.passengerName ?? 'Passenger', style: Theme.of(context).textTheme.titleMedium),
                             Text('Wants to join your ride', style: Theme.of(context).textTheme.bodyMedium),
                           ],
                         ),

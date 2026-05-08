@@ -121,26 +121,17 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     final profile = context.read<AuthProvider>().profile;
     if (profile == null) return;
 
-    final req = RideRequest(
-      id: '',
-      groupId: widget.groupId,
-      passengerId: profile.id,
-      passengerName: profile.displayName,
-      status: RequestStatus.pending,
-      createdAt: DateTime.now(),
-    );
-
     try {
-      await SupabaseService.sendRideRequest(req);
+      await SupabaseService.joinGroup(widget.groupId, profile.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Request sent! The driver will review it.'), backgroundColor: AppColors.success),
+          const SnackBar(content: Text('Successfully joined the group!'), backgroundColor: AppColors.success),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send request: $e'), backgroundColor: AppColors.error),
+          SnackBar(content: Text('Failed: $e'), backgroundColor: AppColors.error),
         );
       }
     }

@@ -6,7 +6,9 @@
       "Bash(flutter analyze *)",
       "Bash(flutter run *)",
       "Bash(dart analyze *)",
-      "Bash(flutter build *)"
+      "Bash(flutter build *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git add *)"
     ]
   }
 }

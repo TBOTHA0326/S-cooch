@@ -129,6 +129,34 @@ class ProfileScreen extends StatelessWidget {
             ),
           ).animate().fadeIn(delay: 200.ms),
 
+          const SizedBox(height: 20),
+
+          if (profile.isDriver)
+            ScoochCard(
+              onTap: () => context.go('/driver/earnings'),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: AppColors.accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.trending_up, color: AppColors.accent),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Driver Earnings', style: Theme.of(context).textTheme.titleSmall),
+                        const SizedBox(height: 2),
+                        Text('View trip revenue & analytics', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: AppColors.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward_ios, color: AppColors.textSecondary, size: 16),
+                ],
+              ),
+            ).animate().fadeIn(delay: 200.ms),
+
           const SizedBox(height: 32),
 
           OutlinedButton.icon(

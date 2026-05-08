@@ -7,6 +7,7 @@ import 'core/constants.dart';
 import 'providers/auth_provider.dart';
 import 'providers/groups_provider.dart';
 import 'providers/trips_provider.dart';
+import 'providers/trip_requests_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,6 +32,7 @@ class ScoochApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => GroupsProvider()),
         ChangeNotifierProvider(create: (_) => TripsProvider()),
+        ChangeNotifierProvider(create: (_) => TripRequestsProvider()),
       ],
       child: Builder(
         builder: (context) {

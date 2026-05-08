@@ -171,19 +171,15 @@ class _TripCard extends StatelessWidget {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (_) => AlertDialog(
-                        title: const Text('Edit Trip'),
-                        content: const Text('Trip editing coming soon'),
-                        actions: [
-                          TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK')),
-                        ],
-                      ),
-                    );
-                  },
+                  onPressed: () => context.go('/driver/trip/${trip.id}/edit'),
                   child: const Text('Edit'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => context.go('/driver/trip/${trip.id}/requests'),
+                  child: const Text('Requests'),
                 ),
               ),
               const SizedBox(width: 8),
