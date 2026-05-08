@@ -62,10 +62,16 @@ GoRouter createRouter(AuthProvider auth) {
       if (!hasProfile && !state.matchedLocation.startsWith('/setup')) {
         return '/setup';
       }
-      if (hasProfile && !onboardingDone && !onOnboarding) {
+      final onRole = state.matchedLocation == '/onboarding/role';
+      final onGuide = state.matchedLocation.startsWith('/onboarding/guide/');
+
+      if (hasProfile && !onboardingDone && !onRole && !onGuide) {
         return '/onboarding/role';
       }
-      if (onAuth || onIntro || state.matchedLocation == '/setup' || onOnboarding) {
+      if ((onRole || onGuide) && onboardingDone) {
+        return '/home';
+      }
+      if (onAuth || onIntro || state.matchedLocation == '/setup') {
         return onboardingDone ? '/home' : null;
       }
       return null;
