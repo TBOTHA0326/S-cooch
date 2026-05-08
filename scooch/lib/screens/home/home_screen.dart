@@ -266,7 +266,7 @@ class _QuickActions extends StatelessWidget {
         if (isDriver)
           Expanded(
             child: ScoochCard(
-              onTap: () => context.go('/driver/trip-planner'),
+              onTap: () => context.go('/driver/trips'),
               child: Column(
                 children: [
                   Container(
@@ -275,7 +275,7 @@ class _QuickActions extends StatelessWidget {
                     child: const Icon(Icons.map_outlined, color: AppColors.secondary),
                   ),
                   const SizedBox(height: 8),
-                  Text('Plan trip', style: Theme.of(context).textTheme.labelSmall, textAlign: TextAlign.center),
+                  Text('My trips', style: Theme.of(context).textTheme.labelSmall, textAlign: TextAlign.center),
                 ],
               ),
             ),

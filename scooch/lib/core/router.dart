@@ -10,6 +10,8 @@ import '../screens/onboarding/role_selection_screen.dart';
 import '../screens/onboarding/feature_guide_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/driver/trip_planner_screen.dart';
+import '../screens/driver/driver_trips_screen.dart';
+import '../screens/driver/trip_analytics_screen.dart';
 import '../screens/matches/matches_screen.dart';
 import '../screens/groups/groups_screen.dart';
 import '../screens/groups/group_detail_screen.dart';
@@ -79,6 +81,11 @@ GoRouter createRouter(AuthProvider auth) {
       ),
       GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
       GoRoute(path: '/driver/trip-planner', builder: (_, __) => const TripPlannerScreen()),
+      GoRoute(path: '/driver/trips', builder: (_, __) => const DriverTripsScreen()),
+      GoRoute(
+        path: '/driver/trip/:id/analytics',
+        builder: (_, state) => TripAnalyticsScreen(tripId: state.pathParameters['id']!),
+      ),
       GoRoute(path: '/matches', builder: (_, __) => const MatchesScreen()),
       GoRoute(
         path: '/groups',

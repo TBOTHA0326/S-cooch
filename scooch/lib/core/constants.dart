@@ -1,6 +1,7 @@
 class AppConstants {
   static const supabaseUrl = 'https://ijouihfwbzdurxmkpfpk.supabase.co';
   static const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imlqb3VpaGZ3YnpkdXJ4bWtwZnBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxMzkwOTMsImV4cCI6MjA5MzcxNTA5M30.Eumoz7VimUpjl-JxuGaDn7VRgayUAl16epFv9bkCm5E';
+  static const String googleMapsApiKey = 'YOUR_GOOGLE_MAPS_API_KEY_HERE'; // Replace with actual key
 
   static const List<String> saMoods = [
     'Silent ride please 🤫',

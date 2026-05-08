@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme.dart';
 import '../../../models/trip.dart';
+import '../../../services/fuel_pricing_service.dart';
 
 class Step4Costs extends StatefulWidget {
   final Trip trip;
@@ -17,14 +18,45 @@ class _Step4CostsState extends State<Step4Costs> {
   late TextEditingController _tollsCtrl;
   late TextEditingController _otherCtrl;
   late TextEditingController _costPerPassCtrl;
+  bool _useAutoCalc = false;
+  double? _autoCalculatedFuelCost;
 
   @override
   void initState() {
     super.initState();
+    _useAutoCalc = widget.trip.useAutoCalc;
     _fuelCtrl = TextEditingController(text: widget.trip.fuelCost > 0 ? widget.trip.fuelCost.toStringAsFixed(2) : '');
     _tollsCtrl = TextEditingController(text: widget.trip.tollsCost > 0 ? widget.trip.tollsCost.toStringAsFixed(2) : '');
     _otherCtrl = TextEditingController(text: widget.trip.otherCost > 0 ? widget.trip.otherCost.toStringAsFixed(2) : '');
     _costPerPassCtrl = TextEditingController(text: widget.trip.costPerPassenger?.toStringAsFixed(2) ?? '');
+    if (_useAutoCalc && widget.trip.distanceKm != null && widget.trip.consumptionLper100km != null) {
+      _calculateFuelCostAuto();
+    }
+  }
+
+  Future<void> _calculateFuelCostAuto() async {
+    if (widget.trip.distanceKm == null || widget.trip.consumptionLper100km == null || widget.trip.fuelType == null) {
+      return;
+    }
+
+    try {
+      final fuelPrice = await FuelPricingService.getFuelPrice(widget.trip.fuelType!);
+      final calculatedCost = FuelPricingService.calculateFuelCost(
+        widget.trip.distanceKm!,
+        widget.trip.consumptionLper100km!,
+        fuelPrice,
+      );
+
+      if (mounted) {
+        setState(() {
+          _autoCalculatedFuelCost = calculatedCost;
+          _fuelCtrl.text = calculatedCost.toStringAsFixed(2);
+          _updateTrip();
+        });
+      }
+    } catch (e) {
+      // Silently fail, user can enter manually
+    }
   }
 
   @override
@@ -44,6 +76,7 @@ class _Step4CostsState extends State<Step4Costs> {
     final costPerPass = double.tryParse(_costPerPassCtrl.text);
 
     widget.onUpdate(widget.trip.copyWith(
+      useAutoCalc: _useAutoCalc,
       fuelCost: fuelCost,
       tollsCost: tollsCost,
       otherCost: otherCost,
@@ -68,14 +101,41 @@ class _Step4CostsState extends State<Step4Costs> {
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
         ),
         const SizedBox(height: 24),
+        if (widget.trip.distanceKm != null && widget.trip.consumptionLper100km != null && widget.trip.fuelType != null)
+          Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Auto-calculate fuel cost?', style: Theme.of(context).textTheme.labelMedium),
+                  Switch(
+                    value: _useAutoCalc,
+                    onChanged: (val) {
+                      setState(() {
+                        _useAutoCalc = val;
+                        if (val) {
+                          _calculateFuelCostAuto();
+                        }
+                      });
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
         TextFormField(
           controller: _fuelCtrl,
           keyboardType: TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
+          enabled: !_useAutoCalc,
+          decoration: InputDecoration(
             labelText: 'Fuel cost',
             hintText: 'R0.00',
-            prefixIcon: Icon(Icons.local_gas_station_outlined),
+            prefixIcon: const Icon(Icons.local_gas_station_outlined),
             prefixText: 'R ',
+            helperText: _useAutoCalc && _autoCalculatedFuelCost != null
+                ? 'Auto-calculated based on fuel consumption'
+                : null,
           ),
           onChanged: (_) => setState(_updateTrip),
         ),
