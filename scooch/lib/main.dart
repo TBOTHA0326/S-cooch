@@ -1,0 +1,50 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/theme.dart';
+import 'core/router.dart';
+import 'core/constants.dart';
+import 'providers/auth_provider.dart';
+import 'providers/groups_provider.dart';
+import 'providers/trips_provider.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(
+    url: AppConstants.supabaseUrl,
+    anonKey: AppConstants.supabaseAnonKey,
+  );
+
+  await initIntroFlag();
+
+  runApp(const ScoochApp());
+}
+
+class ScoochApp extends StatelessWidget {
+  const ScoochApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => GroupsProvider()),
+        ChangeNotifierProvider(create: (_) => TripsProvider()),
+      ],
+      child: Builder(
+        builder: (context) {
+          final auth = context.watch<AuthProvider>();
+          final router = createRouter(auth);
+
+          return MaterialApp.router(
+            title: 'S\'cooch',
+            theme: AppTheme.light,
+            routerConfig: router,
+            debugShowCheckedModeBanner: false,
+          );
+        },
+      ),
+    );
+  }
+}

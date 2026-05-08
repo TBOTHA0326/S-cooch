@@ -1,0 +1,122 @@
+class UserProfile {
+  final String id;
+  final String email;
+  final String displayName;
+  final String nickname;
+  final String role; // 'Driver', 'Passenger', 'Both'
+  final String homeArea;
+  final String destination;
+  final String departureTime;
+  final String returnTime;
+  final String? vehicleMake;
+  final String? vehicleModel;
+  final int? vehicleSeats;
+  final String? avatarUrl;
+  final String? currentMood;
+  final int totalRides;
+  final double fuelSavedLitres;
+  final DateTime createdAt;
+
+  const UserProfile({
+    required this.id,
+    required this.email,
+    required this.displayName,
+    required this.nickname,
+    required this.role,
+    required this.homeArea,
+    required this.destination,
+    required this.departureTime,
+    required this.returnTime,
+    this.vehicleMake,
+    this.vehicleModel,
+    this.vehicleSeats,
+    this.avatarUrl,
+    this.currentMood,
+    this.totalRides = 0,
+    this.fuelSavedLitres = 0,
+    required this.createdAt,
+  });
+
+  bool get isDriver => role == 'Driver' || role == 'Both';
+  bool get isPassenger => role == 'Passenger' || role == 'Both';
+
+  factory UserProfile.fromMap(Map<String, dynamic> map) {
+    return UserProfile(
+      id: map['id'] as String,
+      email: map['email'] as String,
+      displayName: map['display_name'] as String,
+      nickname: map['nickname'] as String? ?? '',
+      role: map['role'] as String? ?? 'Passenger',
+      homeArea: map['home_area'] as String? ?? '',
+      destination: map['destination'] as String? ?? '',
+      departureTime: map['departure_time'] as String? ?? '07:00',
+      returnTime: map['return_time'] as String? ?? '17:00',
+      vehicleMake: map['vehicle_make'] as String?,
+      vehicleModel: map['vehicle_model'] as String?,
+      vehicleSeats: map['vehicle_seats'] as int?,
+      avatarUrl: map['avatar_url'] as String?,
+      currentMood: map['current_mood'] as String?,
+      totalRides: map['total_rides'] as int? ?? 0,
+      fuelSavedLitres: (map['fuel_saved_litres'] as num?)?.toDouble() ?? 0,
+      createdAt: DateTime.parse(map['created_at'] as String),
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'email': email,
+      'display_name': displayName,
+      'nickname': nickname,
+      'role': role,
+      'home_area': homeArea,
+      'destination': destination,
+      'departure_time': departureTime,
+      'return_time': returnTime,
+      'vehicle_make': vehicleMake,
+      'vehicle_model': vehicleModel,
+      'vehicle_seats': vehicleSeats,
+      'avatar_url': avatarUrl,
+      'current_mood': currentMood,
+      'total_rides': totalRides,
+      'fuel_saved_litres': fuelSavedLitres,
+    };
+  }
+
+  UserProfile copyWith({
+    String? displayName,
+    String? nickname,
+    String? role,
+    String? homeArea,
+    String? destination,
+    String? departureTime,
+    String? returnTime,
+    String? vehicleMake,
+    String? vehicleModel,
+    int? vehicleSeats,
+    String? avatarUrl,
+    String? currentMood,
+    int? totalRides,
+    double? fuelSavedLitres,
+  }) {
+    return UserProfile(
+      id: id,
+      email: email,
+      displayName: displayName ?? this.displayName,
+      nickname: nickname ?? this.nickname,
+      role: role ?? this.role,
+      homeArea: homeArea ?? this.homeArea,
+      destination: destination ?? this.destination,
+      departureTime: departureTime ?? this.departureTime,
+      returnTime: returnTime ?? this.returnTime,
+      vehicleMake: vehicleMake ?? this.vehicleMake,
+      vehicleModel: vehicleModel ?? this.vehicleModel,
+      vehicleSeats: vehicleSeats ?? this.vehicleSeats,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      currentMood: currentMood ?? this.currentMood,
+      totalRides: totalRides ?? this.totalRides,
+      fuelSavedLitres: fuelSavedLitres ?? this.fuelSavedLitres,
+      createdAt: createdAt,
+    );
+  }
+}
