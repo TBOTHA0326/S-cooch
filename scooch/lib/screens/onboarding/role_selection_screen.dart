@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/common/scooch_card.dart';
@@ -18,21 +20,16 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   bool _loading = false;
 
   Future<void> _selectRole(String role) async {
-    setState(() {
-      _selectedRole = role;
-      _loading = true;
-    });
+    setState(() { _selectedRole = role; _loading = true; });
 
     try {
       final auth = context.read<AuthProvider>();
-      final profile = auth.profile!;
-
-      final updated = profile.copyWith(role: role);
+      final updated = auth.profile!.copyWith(role: role);
       final success = await auth.saveProfile(updated);
 
       if (!mounted) return;
       if (success) {
-        await Future.delayed(const Duration(milliseconds: 500));
+        await Future.delayed(const Duration(milliseconds: 300));
         if (!mounted) return;
         context.go('/onboarding/guide/$role');
       } else {
@@ -57,127 +54,80 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
 
     if (profile == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
-    return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const SizedBox(height: 24),
-              Text(
-                'What\'s your role?',
-                style: Theme.of(context).textTheme.displayMedium,
-                textAlign: TextAlign.center,
-              ).animate().fadeIn(duration: 400.ms),
-              const SizedBox(height: 8),
-              Text(
-                'Choose how you\'d like to use S\'cooch. You can change this anytime in settings.',
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.textSecondary),
-                textAlign: TextAlign.center,
-              ).animate().fadeIn(delay: 100.ms),
-              const SizedBox(height: 48),
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
-                  child: Column(
-                    children: [
-                      GestureDetector(
-                        onTap: _loading ? null : () => _selectRole('Driver'),
-                        child: ScoochCard(
-                          color: _selectedRole == 'Driver'
-                              ? AppColors.primary.withValues(alpha: 0.12)
-                              : null,
-                          border: Border.all(
-                            color: _selectedRole == 'Driver' ? AppColors.primary : Colors.transparent,
-                            width: 2,
-                          ),
-                          child: Column(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(20),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(alpha: 0.1),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(Icons.directions_car, color: AppColors.primary, size: 56),
-                              ),
-                              const SizedBox(height: 20),
-                              Text(
-                                'Driver',
-                                style: Theme.of(context).textTheme.headlineSmall,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Create routes and manage passengers',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 8,
-                                alignment: WrapAlignment.center,
-                                children: [
-                                  _PillTag(label: 'Plan trips'),
-                                  _PillTag(label: 'Split costs'),
-                                  _PillTag(label: 'Earn extra'),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ).animate().fadeIn(delay: 150.ms).slideY(begin: 0.1, end: 0),
-                      const SizedBox(height: 20),
-                      GestureDetector(
-                        onTap: _loading ? null : () => _selectRole('Passenger'),
-                        child: ScoochCard(
-                          color: _selectedRole == 'Passenger'
-                              ? AppColors.accent.withValues(alpha: 0.12)
-                              : null,
-                          border: Border.all(
-                            color: _selectedRole == 'Passenger' ? AppColors.accent : Colors.transparent,
-                            width: 2,
-                          ),
-                          child: Column(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(20),
-                                decoration: BoxDecoration(
-                                  color: AppColors.accent.withValues(alpha: 0.15),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(Icons.person, color: AppColors.accent, size: 56),
-                              ),
-                              const SizedBox(height: 20),
-                              Text(
-                                'Passenger',
-                                style: Theme.of(context).textTheme.headlineSmall,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Find rides and save on commute costs',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 8,
-                                alignment: WrapAlignment.center,
-                                children: [
-                                  _PillTag(label: 'Find matches'),
-                                  _PillTag(label: 'Save fuel'),
-                                  _PillTag(label: 'Social'),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ).animate().fadeIn(delay: 200.ms).slideY(begin: 0.1, end: 0),
-                    ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 32, 24, 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [AppColors.gradientStart, AppColors.gradientEnd]),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 4))],
                   ),
-                ),
-              ),
-            ],
+                  child: const Icon(Icons.directions_car_rounded, color: Colors.white, size: 28),
+                ).animate().scale(begin: const Offset(0.7, 0.7), end: const Offset(1, 1), duration: 400.ms, curve: Curves.elasticOut),
+
+                const SizedBox(height: 24),
+
+                Text(
+                  'What\'s your\nrole?',
+                  style: GoogleFonts.inter(
+                    fontSize: 36,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                    letterSpacing: -1.2,
+                    height: 1.1,
+                  ),
+                ).animate().fadeIn(delay: 100.ms).slideY(begin: 0.05, end: 0),
+
+                const SizedBox(height: 10),
+
+                Text(
+                  'Choose how you\'d like to use S\'cooch. You can change this anytime.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
+                ).animate().fadeIn(delay: 150.ms),
+
+                const SizedBox(height: 36),
+
+                // Driver card
+                _RoleCard(
+                  role: 'Driver',
+                  icon: Icons.directions_car_rounded,
+                  gradient: const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
+                  title: 'Driver',
+                  description: 'Create routes and manage passengers. Earn contributions from your lift club.',
+                  tags: const ['Plan trips', 'Split costs', 'Earn extra'],
+                  selected: _selectedRole == 'Driver',
+                  loading: _loading && _selectedRole == 'Driver',
+                  disabled: _loading,
+                  onTap: () => _selectRole('Driver'),
+                ).animate().fadeIn(delay: 200.ms).slideY(begin: 0.06, end: 0),
+
+                const SizedBox(height: 16),
+
+                // Passenger card
+                _RoleCard(
+                  role: 'Passenger',
+                  icon: Icons.person_rounded,
+                  gradient: const [Color(0xFF84CC16), Color(0xFF65A30D)],
+                  title: 'Passenger',
+                  description: 'Find shared rides and save on your daily commute costs effortlessly.',
+                  tags: const ['Find matches', 'Save fuel', 'Community'],
+                  selected: _selectedRole == 'Passenger',
+                  loading: _loading && _selectedRole == 'Passenger',
+                  disabled: _loading,
+                  onTap: () => _selectRole('Passenger'),
+                ).animate().fadeIn(delay: 280.ms).slideY(begin: 0.06, end: 0),
+              ],
+            ),
           ),
         ),
       ),
@@ -185,22 +135,102 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
   }
 }
 
-class _PillTag extends StatelessWidget {
-  final String label;
-  const _PillTag({required this.label});
+class _RoleCard extends StatelessWidget {
+  final String role;
+  final IconData icon;
+  final List<Color> gradient;
+  final String title;
+  final String description;
+  final List<String> tags;
+  final bool selected;
+  final bool loading;
+  final bool disabled;
+  final VoidCallback onTap;
+
+  const _RoleCard({
+    required this.role,
+    required this.icon,
+    required this.gradient,
+    required this.title,
+    required this.description,
+    required this.tags,
+    required this.selected,
+    required this.loading,
+    required this.disabled,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.textSecondary.withValues(alpha: 0.2)),
+    return ScoochCard(
+      onTap: disabled ? null : onTap,
+      color: selected ? gradient.first.withValues(alpha: 0.05) : AppColors.surface,
+      border: Border.all(
+        color: selected ? gradient.first : AppColors.divider,
+        width: selected ? 2 : 1,
       ),
-      child: Text(
-        label,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary),
+      padding: const EdgeInsets.all(20),
+      child: Row(
+        children: [
+          // Icon
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: gradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: selected
+                  ? [BoxShadow(color: gradient.first.withValues(alpha: 0.4), blurRadius: 16, offset: const Offset(0, 6))]
+                  : [BoxShadow(color: gradient.first.withValues(alpha: 0.2), blurRadius: 8, offset: const Offset(0, 3))],
+            ),
+            child: loading
+                ? const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5)))
+                : Icon(icon, color: Colors.white, size: 28),
+          ),
+
+          const SizedBox(width: 16),
+
+          // Text
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                const SizedBox(height: 4),
+                Text(description, style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.45)),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: tags.map((t) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: selected ? gradient.first.withValues(alpha: 0.1) : AppColors.surfaceVariant,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: selected ? gradient.first.withValues(alpha: 0.25) : AppColors.divider),
+                    ),
+                    child: Text(t, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: selected ? gradient.first : AppColors.textSecondary)),
+                  )).toList(),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          // Check indicator
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: selected ? gradient.first : Colors.transparent,
+              border: Border.all(color: selected ? gradient.first : AppColors.divider, width: 2),
+            ),
+            child: selected ? const Icon(Icons.check_rounded, color: Colors.white, size: 14) : null,
+          ),
+        ],
       ),
     );
   }

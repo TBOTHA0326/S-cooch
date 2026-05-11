@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/user_profile.dart';
 import '../models/ride_group.dart';
@@ -46,41 +47,115 @@ class SupabaseService {
   static Future<List<MatchResult>> findMatches(UserProfile me) async {
     final complementaryRole = me.role == 'Driver' ? 'Passenger' : 'Driver';
 
+    // Fetch anyone with a complementary role heading to the same general area
     final rows = await _client
         .from('profiles')
         .select()
         .neq('id', me.id)
         .or('role.eq.$complementaryRole,role.eq.Both')
-        .eq('destination', me.destination);
+        .ilike('destination', '%${_areaKeyword(me.destination)}%');
 
     final results = rows.map((r) {
       int score = 0;
-      if ((r['home_area'] as String?)?.toLowerCase() == me.homeArea.toLowerCase()) score += 50;
-      if ((r['departure_time'] as String?) == me.departureTime) score += 30;
-      if ((r['destination'] as String?)?.toLowerCase() == me.destination.toLowerCase()) score += 20;
-      return MatchResult.fromMap(r, score: score);
-    }).toList();
+
+      // Destination similarity (up to 40 pts)
+      final theirDest = (r['destination'] as String? ?? '').toLowerCase();
+      final myDest = me.destination.toLowerCase();
+      if (theirDest == myDest) {
+        score += 40;
+      } else if (_fuzzyContains(theirDest, myDest)) {
+        score += 25;
+      }
+
+      // Home area similarity (up to 35 pts)
+      final theirHome = (r['home_area'] as String? ?? '').toLowerCase();
+      final myHome = me.homeArea.toLowerCase();
+      if (theirHome == myHome) {
+        score += 35;
+      } else if (_fuzzyContains(theirHome, myHome)) {
+        score += 20;
+      }
+
+      // Departure time proximity (up to 25 pts)
+      final theirTime = r['departure_time'] as String? ?? '';
+      score += _timeProximityScore(me.departureTime, theirTime);
+
+      return MatchResult.fromMap(r, score: score.clamp(0, 100));
+    }).where((m) => m.matchScore >= 20).toList();
 
     results.sort((a, b) => b.matchScore.compareTo(a.matchScore));
     return results;
   }
 
+  static String _areaKeyword(String area) {
+    // Use first significant word for ilike query
+    final words = area.trim().split(RegExp(r'\s+'));
+    return words.firstWhere((w) => w.length > 2, orElse: () => area);
+  }
+
+  static bool _fuzzyContains(String a, String b) {
+    final aWords = a.split(RegExp(r'\s+'));
+    final bWords = b.split(RegExp(r'\s+'));
+    return bWords.any((bw) => bw.length > 2 && aWords.any((aw) => aw.contains(bw) || bw.contains(aw)));
+  }
+
+  static int _timeProximityScore(String myTime, String theirTime) {
+    try {
+      final myMins = _toMinutes(myTime);
+      final theirMins = _toMinutes(theirTime);
+      final diff = (myMins - theirMins).abs();
+      if (diff == 0) return 25;
+      if (diff <= 15) return 20;
+      if (diff <= 30) return 15;
+      if (diff <= 60) return 8;
+      return 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  static int _toMinutes(String time) {
+    final parts = time.split(':');
+    return int.parse(parts[0]) * 60 + int.parse(parts[1]);
+  }
+
   // ── Ride Groups ───────────────────────────────────────────────────────────
 
   static Future<List<RideGroup>> getMyGroups(String userId) async {
-    final rows = await _client
+    // Fetch groups where user is driver
+    final driverRows = await _client
         .from('ride_groups')
         .select()
-        .or('driver_id.eq.$userId,id.in.(${await _getMemberGroupIds(userId)})')
+        .eq('driver_id', userId)
         .eq('is_active', true)
         .order('created_at', ascending: false);
-    return rows.map(RideGroup.fromMap).toList();
-  }
 
-  static Future<String> _getMemberGroupIds(String userId) async {
-    final rows = await _client.from('group_members').select('group_id').eq('user_id', userId);
-    if (rows.isEmpty) return "'none'";
-    return rows.map((r) => "'${r['group_id']}'").join(',');
+    // Fetch group IDs where user is a member
+    final memberRows = await _client
+        .from('group_members')
+        .select('group_id')
+        .eq('user_id', userId);
+
+    final memberGroupIds = memberRows.map((r) => r['group_id'] as String).toList();
+
+    List<Map<String, dynamic>> memberGroups = [];
+    if (memberGroupIds.isNotEmpty) {
+      memberGroups = await _client
+          .from('ride_groups')
+          .select()
+          .inFilter('id', memberGroupIds)
+          .eq('is_active', true)
+          .order('created_at', ascending: false);
+    }
+
+    // Merge, deduplicate by id
+    final seen = <String>{};
+    final all = <Map<String, dynamic>>[];
+    for (final row in [...driverRows, ...memberGroups]) {
+      final id = row['id'] as String;
+      if (seen.add(id)) all.add(row);
+    }
+    return all.map(RideGroup.fromMap).toList();
   }
 
   static Future<List<RideGroup>> searchGroups({
@@ -103,6 +178,7 @@ class SupabaseService {
   static Future<void> joinGroup(String groupId, String userId) async {
     await _client.from('group_members').insert({'group_id': groupId, 'user_id': userId});
     await _client.rpc('increment_group_members', params: {'gid': groupId});
+    await incrementRideStats(userId);
   }
 
   // ── Ride Requests ─────────────────────────────────────────────────────────
@@ -112,17 +188,18 @@ class SupabaseService {
   }
 
   static Future<List<RideRequest>> getPendingRequests(String driverId) async {
+    final groupRows = await _client
+        .from('ride_groups')
+        .select('id')
+        .eq('driver_id', driverId);
+    final groupIds = groupRows.map((r) => r['id'] as String).toList();
+    if (groupIds.isEmpty) return [];
     final rows = await _client
         .from('ride_requests')
         .select()
         .eq('status', 'pending')
-        .inFilter('group_id', await _getDriverGroupIds(driverId));
+        .inFilter('group_id', groupIds);
     return rows.map(RideRequest.fromMap).toList();
-  }
-
-  static Future<List<String>> _getDriverGroupIds(String driverId) async {
-    final rows = await _client.from('ride_groups').select('id').eq('driver_id', driverId);
-    return rows.map((r) => r['id'] as String).toList();
   }
 
   static Future<void> respondToRequest(String requestId, RequestStatus status) async {
@@ -185,5 +262,128 @@ class SupabaseService {
       'status': status,
       'responded_at': DateTime.now().toIso8601String(),
     }).eq('id', requestId);
+  }
+
+  static Future<String?> uploadAvatar(String userId, String filePath) async {
+    final ext = filePath.split('.').last.toLowerCase();
+    final storagePath = 'avatars/$userId.$ext';
+    final bytes = await File(filePath).readAsBytes();
+    await _client.storage.from('avatars').uploadBinary(
+      storagePath,
+      bytes,
+      fileOptions: FileOptions(upsert: true, contentType: 'image/$ext'),
+    );
+    return _client.storage.from('avatars').getPublicUrl(storagePath);
+  }
+
+  static Future<void> incrementRideStats(String userId, {double fuelLitres = 0}) async {
+    await _client.rpc('increment_ride_stats', params: {
+      'uid': userId,
+      'fuel_litres': fuelLitres,
+    });
+  }
+
+  // ── Notifications ──────────────────────────────────────────────────────────
+
+  static Future<void> sendNotification(String userId, {required String title, required String body, String type = 'info'}) async {
+    await _client.from('notifications').insert({
+      'user_id': userId,
+      'title': title,
+      'body': body,
+      'type': type,
+    });
+  }
+
+  static Future<List<Map<String, dynamic>>> getUnreadNotifications(String userId) async {
+    return await _client
+        .from('notifications')
+        .select()
+        .eq('user_id', userId)
+        .eq('read', false)
+        .order('created_at', ascending: false);
+  }
+
+  static Future<void> markAllNotificationsRead(String userId) async {
+    await _client.from('notifications').update({'read': true}).eq('user_id', userId).eq('read', false);
+  }
+
+  // ── Passenger Requests ────────────────────────────────────────────────────
+
+  static Future<List<Map<String, dynamic>>> getMyRideRequests(String passengerId) async {
+    final rows = await _client
+        .from('trip_requests')
+        .select()
+        .eq('passenger_id', passengerId)
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  static Future<void> cancelRideRequest(String requestId) async {
+    await _client.from('trip_requests').delete().eq('id', requestId);
+  }
+
+  // ── Activity Feed ──────────────────────────────────────────────────────────
+
+  static Future<List<Map<String, dynamic>>> getActivityFeed(String userId) async {
+    // Recent notifications as activity
+    final notifs = await _client
+        .from('notifications')
+        .select()
+        .eq('user_id', userId)
+        .order('created_at', ascending: false)
+        .limit(10);
+    return List<Map<String, dynamic>>.from(notifs);
+  }
+
+  // ── Trip Passengers ────────────────────────────────────────────────────────
+
+  static Future<List<Map<String, dynamic>>> getTripPassengers(String tripId) async {
+    final rows = await _client
+        .from('trip_requests')
+        .select()
+        .eq('trip_id', tripId)
+        .eq('status', 'accepted')
+        .order('responded_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  // ── Driver Active Trips (for match → request flow) ────────────────────────
+
+  static Future<List<Map<String, dynamic>>> getDriverActiveTrips(String driverId) async {
+    final rows = await _client
+        .from('trips')
+        .select()
+        .eq('driver_id', driverId)
+        .eq('is_active', true)
+        .order('departure_time', ascending: true);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  // ── Suggested Groups (for browse) ──────────────────────────────────────────
+
+  static Future<List<RideGroup>> getSuggestedGroups(UserProfile profile) async {
+    final destRows = await _client
+        .from('ride_groups')
+        .select()
+        .eq('is_active', true)
+        .ilike('destination', '%${_areaKeyword(profile.destination)}%')
+        .order('current_members', ascending: false)
+        .limit(10);
+
+    final homeRows = await _client
+        .from('ride_groups')
+        .select()
+        .eq('is_active', true)
+        .ilike('home_area', '%${_areaKeyword(profile.homeArea)}%')
+        .order('current_members', ascending: false)
+        .limit(5);
+
+    final seen = <String>{};
+    final all = <Map<String, dynamic>>[];
+    for (final row in [...destRows, ...homeRows]) {
+      final id = row['id'] as String;
+      if (seen.add(id)) all.add(row);
+    }
+    return all.map(RideGroup.fromMap).toList();
   }
 }

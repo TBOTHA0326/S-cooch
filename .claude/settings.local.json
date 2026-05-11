@@ -8,7 +8,15 @@
       "Bash(dart analyze *)",
       "Bash(flutter build *)",
       "Bash(git commit -m ' *)",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(Get-ChildItem -Path \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\\\\scooch\\\\lib\" -Directory)",
+      "Bash(Select-Object Name)",
+      "Bash(Get-ChildItem -Path \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\\\\scooch\\\\lib\" -Recurse -File)",
+      "Bash(Sort-Object FullName)",
+      "Read(//c/Users/Tiaan Botha/.claude/plugins/cache/ui-ux-pro-max-skill/ui-ux-pro-max/2.0.1/.claude/skills/ui-ux-pro-max/**)",
+      "Bash(python scripts/search.py \"carpooling social commuter mobile app South Africa trust community\" --design-system -p \"S'cooch\")",
+      "Read(//c/Users/Tiaan Botha/.claude/plugins/cache/ui-ux-pro-max-skill/**)",
+      "Bash(python scripts/search.py \"carpooling social commuter mobile app community trust\" --design-system -p \"S'cooch\")"
     ]
   }
 }

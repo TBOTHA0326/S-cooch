@@ -1,0 +1,20 @@
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text not null,
+  display_name text not null default '',
+  nickname text default '',
+  role text not null default 'Passenger' check (role in ('Driver', 'Passenger', 'Both')),
+  home_area text default '',
+  destination text default '',
+  departure_time text default '07:00',
+  return_time text default '17:00',
+  vehicle_make text,
+  vehicle_model text,
+  vehicle_seats integer,
+  avatar_url text,
+  current_mood text,
+  total_rides integer not null default 0,
+  fuel_saved_litres numeric(10,2) not null default 0,
+  onboarding_complete boolean not null default false,
+  created_at timestamptz not null default now()
+);

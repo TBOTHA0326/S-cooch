@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/theme.dart';
@@ -22,30 +23,37 @@ void main() async {
   runApp(const ScoochApp());
 }
 
-class ScoochApp extends StatelessWidget {
+class ScoochApp extends StatefulWidget {
   const ScoochApp({super.key});
+
+  @override
+  State<ScoochApp> createState() => _ScoochAppState();
+}
+
+class _ScoochAppState extends State<ScoochApp> {
+  final AuthProvider _auth = AuthProvider();
+  late final GoRouter _router = createRouter(_auth);
+
+  @override
+  void dispose() {
+    _auth.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider.value(value: _auth),
         ChangeNotifierProvider(create: (_) => GroupsProvider()),
         ChangeNotifierProvider(create: (_) => TripsProvider()),
         ChangeNotifierProvider(create: (_) => TripRequestsProvider()),
       ],
-      child: Builder(
-        builder: (context) {
-          final auth = context.watch<AuthProvider>();
-          final router = createRouter(auth);
-
-          return MaterialApp.router(
-            title: 'S\'cooch',
-            theme: AppTheme.light,
-            routerConfig: router,
-            debugShowCheckedModeBanner: false,
-          );
-        },
+      child: MaterialApp.router(
+        title: 'S\'cooch',
+        theme: AppTheme.light,
+        routerConfig: _router,
+        debugShowCheckedModeBanner: false,
       ),
     );
   }

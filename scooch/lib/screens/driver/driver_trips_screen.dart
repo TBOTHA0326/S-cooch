@@ -52,7 +52,7 @@ class _DriverTripsScreenState extends State<DriverTripsScreen> {
                         final trip = trips.trips[i];
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: _TripCard(trip: trip, onTap: () => context.go('/driver/trip/${trip.id}/analytics')),
+                          child: _TripCard(trip: trip, onTap: () => context.go('/driver/trip/${trip.id}/manage')),
                         );
                       },
                     ),
@@ -178,8 +178,8 @@ class _TripCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () => context.go('/driver/trip/${trip.id}/requests'),
-                  child: const Text('Requests'),
+                  onPressed: () => context.go('/driver/trip/${trip.id}/manage'),
+                  child: const Text('Manage'),
                 ),
               ),
               const SizedBox(width: 8),

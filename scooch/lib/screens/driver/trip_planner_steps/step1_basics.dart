@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme.dart';
 import '../../../models/trip.dart';
 import '../../../services/google_maps_service.dart';
+import '../../../widgets/common/places_autocomplete_field.dart';
 
 class Step1Basics extends StatefulWidget {
   final Trip trip;
@@ -93,23 +94,19 @@ class _Step1BasicsState extends State<Step1Basics> {
           onChanged: (_) => _updateTrip(),
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        PlacesAutocompleteField(
           controller: _homeCtrl,
-          decoration: const InputDecoration(
-            labelText: 'Pickup location',
-            hintText: 'e.g., "Sandton"',
-            prefixIcon: Icon(Icons.location_on_outlined),
-          ),
+          labelText: 'Pickup location',
+          hintText: 'e.g. Sandton',
+          prefixIcon: Icons.home_outlined,
           onChanged: (_) => _updateTrip(),
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        PlacesAutocompleteField(
           controller: _destCtrl,
-          decoration: const InputDecoration(
-            labelText: 'Destination',
-            hintText: 'e.g., "Johannesburg CBD"',
-            prefixIcon: Icon(Icons.location_on_outlined),
-          ),
+          labelText: 'Destination',
+          hintText: 'e.g. Johannesburg CBD',
+          prefixIcon: Icons.location_on_outlined,
           onChanged: (_) => _updateTrip(),
         ),
         const SizedBox(height: 24),

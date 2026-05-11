@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../models/ride_group.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/groups_provider.dart';
+import '../../widgets/common/places_autocomplete_field.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   const CreateGroupScreen({super.key});
@@ -122,15 +123,19 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               const SizedBox(height: 24),
               Text('Route', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
-              TextFormField(
+              PlacesAutocompleteField(
                 controller: _homeAreaCtrl,
-                decoration: const InputDecoration(labelText: 'Pickup area', hintText: 'e.g. Northcliff', prefixIcon: Icon(Icons.home_outlined)),
+                labelText: 'Pickup area',
+                hintText: 'e.g. Northcliff',
+                prefixIcon: Icons.home_outlined,
                 validator: (v) => (v?.trim().isNotEmpty ?? false) ? null : 'Required',
               ),
               const SizedBox(height: 12),
-              TextFormField(
+              PlacesAutocompleteField(
                 controller: _destinationCtrl,
-                decoration: const InputDecoration(labelText: 'Destination', hintText: 'e.g. Sandton CBD', prefixIcon: Icon(Icons.place_outlined)),
+                labelText: 'Destination',
+                hintText: 'e.g. Sandton CBD',
+                prefixIcon: Icons.place_outlined,
                 validator: (v) => (v?.trim().isNotEmpty ?? false) ? null : 'Required',
               ),
               const SizedBox(height: 24),

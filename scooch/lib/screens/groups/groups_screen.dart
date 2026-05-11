@@ -8,6 +8,7 @@ import '../../models/ride_request.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/groups_provider.dart';
 import '../../services/supabase_service.dart';
+import '../../models/user_profile.dart';
 import '../../widgets/common/scooch_card.dart';
 
 class GroupsScreen extends StatefulWidget {
@@ -21,7 +22,9 @@ class _GroupsScreenState extends State<GroupsScreen> with SingleTickerProviderSt
   late final TabController _tabs = TabController(length: 2, vsync: this);
   final _searchCtrl = TextEditingController();
   List<RideGroup> _searchResults = [];
+  List<RideGroup> _suggestions = [];
   bool _searching = false;
+  bool _loadingSuggestions = false;
 
   @override
   void initState() {
@@ -32,6 +35,7 @@ class _GroupsScreenState extends State<GroupsScreen> with SingleTickerProviderSt
       if (profile.isDriver) {
         context.read<GroupsProvider>().loadPendingRequests(profile.id);
       }
+      _loadSuggestions(profile);
     }
   }
 
@@ -40,6 +44,17 @@ class _GroupsScreenState extends State<GroupsScreen> with SingleTickerProviderSt
     _tabs.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadSuggestions(UserProfile profile) async {
+    setState(() => _loadingSuggestions = true);
+    try {
+      final results = await SupabaseService.getSuggestedGroups(profile);
+      if (mounted) setState(() => _suggestions = results);
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingSuggestions = false);
+    }
   }
 
   Future<void> _search(String q) async {
@@ -94,6 +109,8 @@ class _GroupsScreenState extends State<GroupsScreen> with SingleTickerProviderSt
             searchCtrl: _searchCtrl,
             searching: _searching,
             results: _searchResults,
+            suggestions: _suggestions,
+            loadingSuggestions: _loadingSuggestions,
             onSearch: _search,
             userId: profile?.id ?? '',
           ),
@@ -283,6 +300,8 @@ class _FindGroups extends StatelessWidget {
   final TextEditingController searchCtrl;
   final bool searching;
   final List<RideGroup> results;
+  final List<RideGroup> suggestions;
+  final bool loadingSuggestions;
   final Function(String) onSearch;
   final String userId;
 
@@ -290,13 +309,18 @@ class _FindGroups extends StatelessWidget {
     required this.searchCtrl,
     required this.searching,
     required this.results,
+    required this.suggestions,
+    required this.loadingSuggestions,
     required this.onSearch,
     required this.userId,
   });
 
   @override
   Widget build(BuildContext context) {
+    final showingSuggestions = results.isEmpty && searchCtrl.text.isEmpty;
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.all(24),
@@ -312,16 +336,40 @@ class _FindGroups extends StatelessWidget {
             ),
           ),
         ),
-        Expanded(
-          child: results.isEmpty
-              ? Center(child: Text('Search for a lift club near you', style: Theme.of(context).textTheme.bodyMedium))
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                  itemCount: results.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) => _SearchResultCard(group: results[i], userId: userId),
-                ),
-        ),
+        if (showingSuggestions && loadingSuggestions)
+          const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()))
+        else if (showingSuggestions && suggestions.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+            child: Row(
+              children: [
+                const Icon(Icons.auto_awesome, size: 16, color: AppColors.primary),
+                const SizedBox(width: 6),
+                Text('Suggested for your route', style: Theme.of(context).textTheme.titleSmall?.copyWith(color: AppColors.primary)),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              itemCount: suggestions.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (_, i) => _SearchResultCard(group: suggestions[i], userId: userId),
+            ),
+          ),
+        ] else if (showingSuggestions)
+          Expanded(child: Center(child: Text('Search for a lift club near you', style: Theme.of(context).textTheme.bodyMedium)))
+        else
+          Expanded(
+            child: results.isEmpty
+                ? Center(child: Text('No groups found for "${searchCtrl.text}"', style: Theme.of(context).textTheme.bodyMedium))
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                    itemCount: results.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (_, i) => _SearchResultCard(group: results[i], userId: userId),
+                  ),
+          ),
       ],
     );
   }

@@ -6,7 +6,6 @@ import '../../models/ride_group.dart';
 import '../../models/trip_cost.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/groups_provider.dart';
-import '../../models/ride_request.dart';
 import '../../services/supabase_service.dart';
 import '../../widgets/common/scooch_card.dart';
 import '../../widgets/common/section_header.dart';
@@ -119,22 +118,41 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
   Future<void> _requestToJoin() async {
     final profile = context.read<AuthProvider>().profile;
-    if (profile == null) return;
+    if (profile == null || _group == null) return;
 
-    try {
-      await SupabaseService.joinGroup(widget.groupId, profile.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Successfully joined the group!'), backgroundColor: AppColors.success),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed: $e'), backgroundColor: AppColors.error),
-        );
-      }
+    if (_group!.isFull) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This group is full'), backgroundColor: AppColors.error),
+      );
+      return;
     }
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => _JoinSheet(
+        group: _group!,
+        onJoin: () async {
+          Navigator.pop(context);
+          try {
+            await SupabaseService.joinGroup(widget.groupId, profile.id);
+            if (mounted) {
+              setState(() => _group = _group!.copyWith(currentMembers: _group!.currentMembers + 1));
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('You\'ve joined the lift club!'), backgroundColor: AppColors.success),
+              );
+            }
+          } catch (e) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(e.toString().contains('duplicate') ? 'You\'re already in this group' : 'Failed to join: $e'), backgroundColor: AppColors.error),
+              );
+            }
+          }
+        },
+      ),
+    );
   }
 }
 
@@ -269,40 +287,181 @@ class _TimeChip extends StatelessWidget {
   }
 }
 
-class _CostCard extends StatelessWidget {
+class _CostCard extends StatefulWidget {
   final TripCost cost;
   const _CostCard({required this.cost});
+
+  @override
+  State<_CostCard> createState() => _CostCardState();
+}
+
+class _CostCardState extends State<_CostCard> {
+  List<PassengerPayment> _payments = [];
+  bool _expanded = false;
+  bool _loading = false;
+
+  Future<void> _loadPayments() async {
+    setState(() => _loading = true);
+    final payments = await SupabaseService.getTripPayments(widget.cost.id);
+    setState(() { _payments = payments; _loading = false; });
+  }
+
+  Future<void> _markPaid(String paymentId) async {
+    await SupabaseService.markPaymentPaid(paymentId);
+    await _loadPayments();
+  }
 
   @override
   Widget build(BuildContext context) {
     final fmt = DateFormat('d MMM yyyy');
     return ScoochCard(
-      child: Row(
+      child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: AppColors.accent.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
-            child: const Icon(Icons.receipt_outlined, color: AppColors.secondary, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          GestureDetector(
+            onTap: () {
+              setState(() => _expanded = !_expanded);
+              if (_expanded && _payments.isEmpty) _loadPayments();
+            },
+            child: Row(
               children: [
-                Text(fmt.format(cost.tripDate), style: Theme.of(context).textTheme.bodyMedium),
-                if (cost.notes.isNotEmpty) Text(cost.notes, style: Theme.of(context).textTheme.labelSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: AppColors.accent.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
+                  child: const Icon(Icons.receipt_outlined, color: AppColors.navy, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(fmt.format(widget.cost.tripDate), style: Theme.of(context).textTheme.bodyMedium),
+                      if (widget.cost.notes.isNotEmpty)
+                        Text(widget.cost.notes, style: Theme.of(context).textTheme.labelSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('R${widget.cost.totalCost.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary)),
+                    Text('R${widget.cost.perPersonCost.toStringAsFixed(2)} pp', style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w500)),
+                  ],
+                ),
+                const SizedBox(width: 8),
+                Icon(_expanded ? Icons.expand_less : Icons.expand_more, color: AppColors.textSecondary, size: 20),
               ],
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text('R${cost.totalCost.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textPrimary)),
-              Text('R${cost.perPersonCost.toStringAsFixed(2)} pp', style: const TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w500)),
-            ],
+          if (_expanded) ...[
+            const SizedBox(height: 12),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            if (_loading)
+              const Center(child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+            else if (_payments.isEmpty)
+              Text('No payment records yet', style: Theme.of(context).textTheme.labelSmall)
+            else
+              ..._payments.map((p) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 8, height: 8,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: p.status == PaymentStatus.paid ? AppColors.success : AppColors.warning,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(p.passengerName, style: Theme.of(context).textTheme.bodyMedium)),
+                    Text('R${p.amount.toStringAsFixed(2)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 8),
+                    if (p.status == PaymentStatus.paid)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(color: AppColors.success.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
+                        child: const Text('Paid', style: TextStyle(fontSize: 11, color: AppColors.success, fontWeight: FontWeight.w600)),
+                      )
+                    else
+                      GestureDetector(
+                        onTap: () => _markPaid(p.id),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: AppColors.warning.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6), border: Border.all(color: AppColors.warning.withValues(alpha: 0.4))),
+                          child: const Text('Mark paid', style: TextStyle(fontSize: 11, color: AppColors.warning, fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                  ],
+                ),
+              )),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _JoinSheet extends StatelessWidget {
+  final RideGroup group;
+  final VoidCallback onJoin;
+  const _JoinSheet({required this.group, required this.onJoin});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.textSecondary.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)))),
+          const SizedBox(height: 20),
+          Text('Join ${group.name}?', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text('You\'ll be joining this lift club as a passenger. The driver will see you in their group.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary)),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12)),
+            child: Column(
+              children: [
+                _InfoLine(icon: Icons.home_outlined, text: '${group.homeArea} → ${group.destination}'),
+                const SizedBox(height: 8),
+                _InfoLine(icon: Icons.schedule, text: 'Departs ${group.departureTime}'),
+                const SizedBox(height: 8),
+                _InfoLine(icon: Icons.people_outline, text: '${group.availableSeats} seat(s) available'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(onPressed: onJoin, child: const Text('Confirm join')),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _InfoLine extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _InfoLine({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: AppColors.primary),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
+      ],
     );
   }
 }

@@ -47,6 +47,16 @@ class RideGroup {
     );
   }
 
+  RideGroup copyWith({int? currentMembers}) {
+    return RideGroup(
+      id: id, name: name, driverId: driverId, driverName: driverName,
+      homeArea: homeArea, destination: destination, departureTime: departureTime,
+      returnTime: returnTime, maxSeats: maxSeats,
+      currentMembers: currentMembers ?? this.currentMembers,
+      isActive: isActive, createdAt: createdAt,
+    );
+  }
+
   Map<String, dynamic> toMap() {
     return {
       'name': name,

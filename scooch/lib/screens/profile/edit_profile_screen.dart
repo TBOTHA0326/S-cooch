@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../core/constants.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/supabase_service.dart';
+import '../../widgets/common/avatar_widget.dart';
+import '../../widgets/common/places_autocomplete_field.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -24,6 +28,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late TimeOfDay _departure;
   late TimeOfDay _returnTime;
   late int _vehicleSeats;
+  bool _uploadingAvatar = false;
 
   @override
   void initState() {
@@ -56,6 +61,28 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   String _fmt(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _pickAvatar() async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery, maxWidth: 512, maxHeight: 512, imageQuality: 80);
+    if (picked == null || !mounted) return;
+    final auth = context.read<AuthProvider>();
+    final profile = auth.profile;
+    if (profile == null) return;
+    setState(() => _uploadingAvatar = true);
+    try {
+      final url = await SupabaseService.uploadAvatar(profile.id, picked.path);
+      if (url != null && mounted) {
+        await auth.saveProfile(profile.copyWith(avatarUrl: url));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload failed: $e'), backgroundColor: AppColors.error));
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingAvatar = false);
+    }
+  }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
@@ -111,6 +138,27 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Center(
+                child: GestureDetector(
+                  onTap: _uploadingAvatar ? null : _pickAvatar,
+                  child: Stack(
+                    children: [
+                      AvatarWidget(avatarUrl: auth.profile?.avatarUrl, displayName: auth.profile?.displayName ?? '', size: 80),
+                      Positioned(
+                        right: 0, bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                          child: _uploadingAvatar
+                              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Icon(Icons.camera_alt, color: Colors.white, size: 14),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
               TextFormField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Full name', prefixIcon: Icon(Icons.person_outline)), validator: (v) => v?.trim().isNotEmpty == true ? null : 'Required'),
               const SizedBox(height: 12),
               TextFormField(controller: _nicknameCtrl, decoration: const InputDecoration(labelText: 'Commuter nickname', prefixIcon: Icon(Icons.tag))),
@@ -143,9 +191,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               const SizedBox(height: 20),
               Text('Route', style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
-              TextFormField(controller: _homeCtrl, decoration: const InputDecoration(labelText: 'Home area', prefixIcon: Icon(Icons.home_outlined)), validator: (v) => v?.trim().isNotEmpty == true ? null : 'Required'),
+              PlacesAutocompleteField(controller: _homeCtrl, labelText: 'Home area', hintText: 'e.g. Northcliff, Sandton', prefixIcon: Icons.home_outlined, validator: (v) => v?.trim().isNotEmpty == true ? null : 'Required'),
               const SizedBox(height: 12),
-              TextFormField(controller: _destCtrl, decoration: const InputDecoration(labelText: 'Destination', prefixIcon: Icon(Icons.place_outlined)), validator: (v) => v?.trim().isNotEmpty == true ? null : 'Required'),
+              PlacesAutocompleteField(controller: _destCtrl, labelText: 'Destination', hintText: 'e.g. Rosebank, Midrand', prefixIcon: Icons.place_outlined, validator: (v) => v?.trim().isNotEmpty == true ? null : 'Required'),
               const SizedBox(height: 16),
               Row(
                 children: [

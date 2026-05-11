@@ -6,6 +6,7 @@ import '../../models/trip.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/trip_requests_provider.dart';
 import '../../services/google_maps_service.dart';
+import '../../widgets/common/places_autocomplete_field.dart';
 
 class RequestRideScreen extends StatefulWidget {
   final Trip trip;
@@ -170,13 +171,11 @@ class _RequestRideScreenState extends State<RequestRideScreen> {
               const SizedBox(height: 24),
               Text('Your Pickup Location', style: Theme.of(context).textTheme.titleSmall),
               const SizedBox(height: 8),
-              TextFormField(
+              PlacesAutocompleteField(
                 controller: _pickupCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Where will we pick you up?',
-                  hintText: 'e.g., "Sandton City Shopping Centre"',
-                  prefixIcon: Icon(Icons.location_on_outlined),
-                ),
+                labelText: 'Where will we pick you up?',
+                hintText: 'e.g. Sandton City Shopping Centre',
+                prefixIcon: Icons.location_on_outlined,
                 onChanged: (_) => setState(() => _diversionKm = null),
               ),
               const SizedBox(height: 12),

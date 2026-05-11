@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme.dart';
 
 class RoleBadge extends StatelessWidget {
@@ -8,27 +9,34 @@ class RoleBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDriver = role == 'Driver';
-    final isBoth = role == 'Both';
-    final color = isDriver
-        ? AppColors.primary
-        : isBoth
-            ? AppColors.accent
-            : AppColors.info;
+    final (color, bg, icon) = switch (role) {
+      'Driver' => (AppColors.primary, AppColors.primaryLight, Icons.directions_car_rounded),
+      'Both' => (AppColors.accent, AppColors.accentLight, Icons.swap_horiz_rounded),
+      _ => (AppColors.info, AppColors.infoLight, Icons.person_rounded),
+    };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.25), width: 1),
       ),
-      child: Text(
-        role,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: color,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 5),
+          Text(
+            role,
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: color,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
       ),
     );
   }

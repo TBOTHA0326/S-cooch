@@ -9,6 +9,7 @@ import '../../services/supabase_service.dart';
 import '../../widgets/common/scooch_card.dart';
 import '../../widgets/common/avatar_widget.dart';
 import '../../widgets/common/role_badge.dart';
+import '../../widgets/common/places_autocomplete_field.dart';
 
 class MatchesScreen extends StatefulWidget {
   const MatchesScreen({super.key});
@@ -80,19 +81,28 @@ class _EmptyMatches extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
+              decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.08), shape: BoxShape.circle),
               child: const Icon(Icons.search_off, color: AppColors.primary, size: 48),
             ),
             const SizedBox(height: 24),
-            Text('No matches found', style: Theme.of(context).textTheme.titleLarge),
+            Text('No matches yet', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
-              'No one is travelling your route yet. Invite friends or check back later.',
-              style: Theme.of(context).textTheme.bodyMedium,
+              'We couldn\'t find anyone on your route. Make sure your home area and destination are set in your profile.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
               textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            OutlinedButton.icon(
+              onPressed: () => context.go('/profile/edit'),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Update my route'),
+            ),
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: () => context.go('/groups'),
+              icon: const Icon(Icons.group_outlined),
+              label: const Text('Browse lift clubs instead'),
             ),
           ],
         ),
@@ -163,7 +173,7 @@ class _MatchCard extends StatelessWidget {
                       color: AppColors.accent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: Text(match.currentMood!, style: const TextStyle(fontSize: 11, color: AppColors.secondary)),
+                    child: Text(match.currentMood!, style: const TextStyle(fontSize: 11, color: AppColors.navyLight)),
                   ),
                 ],
               ],
@@ -182,68 +192,218 @@ class _MatchCard extends StatelessWidget {
   }
 
   void _showMatchDetails(BuildContext context, MatchResult match) {
+    final auth = context.read<AuthProvider>();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => _MatchDetailSheet(match: match),
+      builder: (_) => ChangeNotifierProvider.value(
+        value: auth,
+        child: _MatchDetailSheet(match: match),
+      ),
     );
   }
 }
 
-class _MatchDetailSheet extends StatelessWidget {
+class _MatchDetailSheet extends StatefulWidget {
   final MatchResult match;
   const _MatchDetailSheet({required this.match});
 
   @override
+  State<_MatchDetailSheet> createState() => _MatchDetailSheetState();
+}
+
+class _MatchDetailSheetState extends State<_MatchDetailSheet> {
+  List<Map<String, dynamic>> _trips = [];
+  bool _loadingTrips = false;
+  bool _requestSent = false;
+  String? _selectedTripId;
+  final _pickupCtrl = TextEditingController();
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.match.role == 'Driver' || widget.match.role == 'Both') {
+      _loadTrips();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pickupCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadTrips() async {
+    setState(() => _loadingTrips = true);
+    try {
+      final trips = await SupabaseService.getDriverActiveTrips(widget.match.userId);
+      if (mounted) setState(() => _trips = trips);
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingTrips = false);
+    }
+  }
+
+  Future<void> _sendRequest() async {
+    if (_selectedTripId == null) return;
+    final profile = context.read<AuthProvider>().profile;
+    if (profile == null) return;
+    final pickup = _pickupCtrl.text.trim();
+    if (pickup.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter your pickup location')));
+      return;
+    }
+    setState(() => _submitting = true);
+    try {
+      await SupabaseService.createTripRequest(_selectedTripId!, profile.id, pickup, null);
+      if (mounted) setState(() => _requestSent = true);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e'), backgroundColor: AppColors.error));
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final isDriver = widget.match.role == 'Driver' || widget.match.role == 'Both';
+
     return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.textSecondary.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)))),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              AvatarWidget(avatarUrl: match.avatarUrl, displayName: match.displayName, size: 56),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.only(left: 24, right: 24, top: 24, bottom: MediaQuery.of(context).viewInsets.bottom + 24),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.textSecondary.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)))),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                AvatarWidget(avatarUrl: widget.match.avatarUrl, displayName: widget.match.displayName, size: 56),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.match.displayName, style: Theme.of(context).textTheme.titleLarge),
+                      if (widget.match.nickname.isNotEmpty) Text(widget.match.nickname, style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w500)),
+                      const SizedBox(height: 4),
+                      RoleBadge(role: widget.match.role),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            _InfoRow(icon: Icons.home_outlined, label: 'From', value: widget.match.homeArea),
+            const SizedBox(height: 10),
+            _InfoRow(icon: Icons.place_outlined, label: 'To', value: widget.match.destination),
+            const SizedBox(height: 10),
+            _InfoRow(icon: Icons.access_time, label: 'Departs', value: widget.match.departureTime),
+            if (widget.match.currentMood != null) ...[
+              const SizedBox(height: 10),
+              _InfoRow(icon: Icons.mood, label: 'Mood', value: widget.match.currentMood!),
+            ],
+            const SizedBox(height: 24),
+            if (_requestSent) ...[
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: AppColors.success.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(14)),
+                child: Row(
                   children: [
-                    Text(match.displayName, style: Theme.of(context).textTheme.titleLarge),
-                    if (match.nickname.isNotEmpty) Text(match.nickname, style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.w500)),
-                    const SizedBox(height: 4),
-                    RoleBadge(role: match.role),
+                    const Icon(Icons.check_circle, color: AppColors.success, size: 28),
+                    const SizedBox(width: 12),
+                    const Expanded(child: Text('Ride request sent! The driver will get back to you shortly.', style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w600))),
                   ],
                 ),
               ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () { Navigator.pop(context); context.go('/passenger/my-requests'); },
+                child: const Text('View my requests'),
+              ),
+            ] else if (isDriver) ...[
+              Text('Request a ride', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 12),
+              if (_loadingTrips)
+                const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
+              else if (_trips.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: AppColors.textSecondary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline, color: AppColors.textSecondary, size: 18),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text('No active trips from this driver right now.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary))),
+                    ],
+                  ),
+                )
+              else ...[
+                Text('Choose a trip:', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary)),
+                const SizedBox(height: 8),
+                ..._trips.map((trip) {
+                  final id = trip['id'] as String;
+                  final selected = _selectedTripId == id;
+                  final name = trip['name'] as String? ?? 'Trip';
+                  final depTime = trip['departure_time'] as String? ?? '';
+                  return GestureDetector(
+                    onTap: () => setState(() => _selectedTripId = id),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: selected ? AppColors.primary.withValues(alpha: 0.08) : AppColors.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: selected ? AppColors.primary : AppColors.textSecondary.withValues(alpha: 0.2)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.directions_car_outlined, color: selected ? AppColors.primary : AppColors.textSecondary, size: 18),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(name, style: TextStyle(fontWeight: selected ? FontWeight.w600 : FontWeight.normal, color: selected ? AppColors.primary : AppColors.textPrimary))),
+                          Text(depTime, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: selected ? AppColors.primary : AppColors.textSecondary)),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(height: 12),
+                PlacesAutocompleteField(
+                  controller: _pickupCtrl,
+                  labelText: 'Your pickup location',
+                  hintText: 'e.g. Clearwater Mall, Roodepoort',
+                  prefixIcon: Icons.place_outlined,
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: _submitting || _selectedTripId == null ? null : _sendRequest,
+                  icon: _submitting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.send_outlined),
+                  label: const Text('Send ride request'),
+                ),
+              ],
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () { Navigator.pop(context); context.go('/groups'); },
+                icon: const Icon(Icons.group_outlined),
+                label: const Text('Browse shared groups instead'),
+              ),
+            ] else ...[
+              ElevatedButton.icon(
+                onPressed: () { Navigator.pop(context); context.go('/groups'); },
+                icon: const Icon(Icons.group_add_outlined),
+                label: const Text('Find a shared group'),
+              ),
             ],
-          ),
-          const SizedBox(height: 24),
-          _InfoRow(icon: Icons.home_outlined, label: 'From', value: match.homeArea),
-          const SizedBox(height: 12),
-          _InfoRow(icon: Icons.place_outlined, label: 'To', value: match.destination),
-          const SizedBox(height: 12),
-          _InfoRow(icon: Icons.access_time, label: 'Departs', value: match.departureTime),
-          if (match.currentMood != null) ...[
-            const SizedBox(height: 12),
-            _InfoRow(icon: Icons.mood, label: 'Mood', value: match.currentMood!),
+            const SizedBox(height: 8),
           ],
-          const SizedBox(height: 32),
-          ElevatedButton.icon(
-            onPressed: () {
-              Navigator.pop(context);
-              context.go('/groups');
-            },
-            icon: const Icon(Icons.group_add_outlined),
-            label: const Text('Find a shared group'),
-          ),
-          const SizedBox(height: 16),
-        ],
+        ),
       ),
     );
   }

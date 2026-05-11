@@ -14,7 +14,7 @@ class AuthProvider extends ChangeNotifier {
   String? get error => _error;
   bool get isAuthenticated => SupabaseService.isAuthenticated;
   bool get hasProfile => _profile != null;
-  bool get onboardingComplete => _onboardingComplete;
+  bool get onboardingComplete => _profile?.onboardingComplete ?? _onboardingComplete;
 
   AuthProvider() {
     _init();
@@ -120,8 +120,17 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void completeOnboarding() {
+  Future<void> completeOnboarding() async {
     _onboardingComplete = true;
-    notifyListeners();
+    if (_profile != null) {
+      final updated = _profile!.copyWith(onboardingComplete: true);
+      _profile = updated;
+      notifyListeners();
+      try {
+        await SupabaseService.upsertProfile(updated);
+      } catch (_) {}
+    } else {
+      notifyListeners();
+    }
   }
 }

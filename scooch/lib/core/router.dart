@@ -15,7 +15,9 @@ import '../screens/driver/trip_analytics_screen.dart';
 import '../screens/driver/trip_requests_screen.dart';
 import '../screens/driver/edit_trip_screen.dart';
 import '../screens/driver/driver_earnings_screen.dart';
+import '../screens/driver/trip_manage_screen.dart';
 import '../screens/passenger/request_ride_screen.dart';
+import '../screens/passenger/my_requests_screen.dart';
 import '../screens/matches/matches_screen.dart';
 import '../screens/groups/groups_screen.dart';
 import '../screens/groups/group_detail_screen.dart';
@@ -51,7 +53,6 @@ GoRouter createRouter(AuthProvider auth) {
       final onIntro = state.matchedLocation == '/intro';
       final onAuth = state.matchedLocation.startsWith('/login') ||
           state.matchedLocation.startsWith('/register');
-      final onOnboarding = state.matchedLocation.startsWith('/onboarding');
 
       // Not logged in — show intro first, then login
       if (!authenticated) {
@@ -106,9 +107,14 @@ GoRouter createRouter(AuthProvider auth) {
         builder: (_, state) => TripRequestsScreen(tripId: state.pathParameters['id']!),
       ),
       GoRoute(
+        path: '/driver/trip/:id/manage',
+        builder: (_, state) => TripManageScreen(tripId: state.pathParameters['id']!),
+      ),
+      GoRoute(
         path: '/passenger/request-ride',
         builder: (_, state) => RequestRideScreen(trip: state.extra as dynamic),
       ),
+      GoRoute(path: '/passenger/my-requests', builder: (_, __) => const MyRequestsScreen()),
       GoRoute(path: '/matches', builder: (_, __) => const MatchesScreen()),
       GoRoute(
         path: '/groups',

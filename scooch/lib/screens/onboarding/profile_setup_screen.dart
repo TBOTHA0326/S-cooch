@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../core/constants.dart';
 import '../../models/user_profile.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/common/places_autocomplete_field.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({super.key});
@@ -151,23 +152,19 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         const SizedBox(height: 8),
         Text('Where do you travel daily?', style: Theme.of(context).textTheme.bodyMedium),
         const SizedBox(height: 32),
-        TextFormField(
+        PlacesAutocompleteField(
           controller: _homeAreaCtrl,
-          decoration: const InputDecoration(
-            labelText: 'Home area / suburb',
-            hintText: 'e.g. Northcliff, Sandton',
-            prefixIcon: Icon(Icons.home_outlined),
-          ),
+          labelText: 'Home area / suburb',
+          hintText: 'e.g. Northcliff, Sandton',
+          prefixIcon: Icons.home_outlined,
           validator: (v) => (v?.trim().isNotEmpty ?? false) ? null : 'Required',
         ),
         const SizedBox(height: 16),
-        TextFormField(
+        PlacesAutocompleteField(
           controller: _destinationCtrl,
-          decoration: const InputDecoration(
-            labelText: 'Destination',
-            hintText: 'e.g. Rosebank, Midrand CBD',
-            prefixIcon: Icon(Icons.place_outlined),
-          ),
+          labelText: 'Destination',
+          hintText: 'e.g. Rosebank, Midrand CBD',
+          prefixIcon: Icons.place_outlined,
           validator: (v) => (v?.trim().isNotEmpty ?? false) ? null : 'Required',
         ),
         const SizedBox(height: 24),

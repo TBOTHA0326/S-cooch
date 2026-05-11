@@ -15,6 +15,7 @@ class UserProfile {
   final String? currentMood;
   final int totalRides;
   final double fuelSavedLitres;
+  final bool onboardingComplete;
   final DateTime createdAt;
 
   const UserProfile({
@@ -34,6 +35,7 @@ class UserProfile {
     this.currentMood,
     this.totalRides = 0,
     this.fuelSavedLitres = 0,
+    this.onboardingComplete = false,
     required this.createdAt,
   });
 
@@ -58,6 +60,7 @@ class UserProfile {
       currentMood: map['current_mood'] as String?,
       totalRides: map['total_rides'] as int? ?? 0,
       fuelSavedLitres: (map['fuel_saved_litres'] as num?)?.toDouble() ?? 0,
+      onboardingComplete: map['onboarding_complete'] as bool? ?? false,
       createdAt: DateTime.parse(map['created_at'] as String),
     );
   }
@@ -80,6 +83,7 @@ class UserProfile {
       'current_mood': currentMood,
       'total_rides': totalRides,
       'fuel_saved_litres': fuelSavedLitres,
+      'onboarding_complete': onboardingComplete,
     };
   }
 
@@ -98,6 +102,7 @@ class UserProfile {
     String? currentMood,
     int? totalRides,
     double? fuelSavedLitres,
+    bool? onboardingComplete,
   }) {
     return UserProfile(
       id: id,
@@ -116,6 +121,7 @@ class UserProfile {
       currentMood: currentMood ?? this.currentMood,
       totalRides: totalRides ?? this.totalRides,
       fuelSavedLitres: fuelSavedLitres ?? this.fuelSavedLitres,
+      onboardingComplete: onboardingComplete ?? this.onboardingComplete,
       createdAt: createdAt,
     );
   }

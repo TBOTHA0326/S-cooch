@@ -37,9 +37,10 @@ class _FeatureGuideScreenState extends State<FeatureGuideScreen> {
     }
   }
 
-  void _finish() {
+  Future<void> _finish() async {
     final auth = context.read<AuthProvider>();
-    auth.completeOnboarding();
+    await auth.completeOnboarding();
+    if (!mounted) return;
     context.go('/home');
   }
 
