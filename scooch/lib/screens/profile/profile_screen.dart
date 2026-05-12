@@ -261,8 +261,9 @@ class _BadgeWall extends StatelessWidget {
             )
           else
             Wrap(
-              spacing: 16,
+              spacing: 12,
               runSpacing: 16,
+              alignment: WrapAlignment.center,
               children: earned.asMap().entries.map((e) => BadgeChip(badge: e.value, large: true)
                 .animate()
                 .scale(
@@ -283,8 +284,9 @@ class _BadgeWall extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Wrap(
-              spacing: 16,
+              spacing: 12,
               runSpacing: 16,
+              alignment: WrapAlignment.center,
               children: locked.map((b) => BadgeChip(badge: b, locked: true, large: true)).toList(),
             ),
           ],

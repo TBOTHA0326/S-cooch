@@ -76,7 +76,7 @@ const _allBadges = <AppBadge>[
   ),
   AppBadge(
     id: 'social_butterfly',
-    emoji: '🦋',
+    emoji: '🤝',
     name: 'Social Butterfly',
     description: 'Member of 3 or more lift clubs',
     color: Color(0xFFEC4899),
