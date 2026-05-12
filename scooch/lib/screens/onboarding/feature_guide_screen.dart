@@ -46,7 +46,7 @@ class _FeatureGuideScreenState extends State<FeatureGuideScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final guides = _guides[widget.role] ?? [];
+    final guides = _guides[widget.role] ?? _guides['Passenger']!;
     final isLastPage = _page == guides.length - 1;
 
     return Scaffold(
@@ -213,6 +213,36 @@ final _guides = {
       title: 'Track Your Savings',
       description: 'See fuel saved, money earned, and more',
       detail: 'Monitor your trip history, earnings, and environmental impact. Share your stats and earn badges!',
+      color: AppColors.info,
+    ),
+  ],
+  'Both': [
+    FeatureGuide(
+      emoji: '🚗',
+      title: 'Drive or Ride — Your Choice',
+      description: 'Switch between driver and passenger at any time',
+      detail: 'Create trips when you\'re driving, or browse and request rides when you need a lift. Full flexibility, zero commitment.',
+      color: AppColors.primary,
+    ),
+    FeatureGuide(
+      emoji: '💰',
+      title: 'Always Save Money',
+      description: 'Whether you drive or ride, costs are split fairly',
+      detail: 'As a driver, passengers contribute to your fuel. As a passenger, you only pay your share. Everyone wins.',
+      color: AppColors.accent,
+    ),
+    FeatureGuide(
+      emoji: '📍',
+      title: 'Find Your Route',
+      description: 'Browse groups and matches near your area',
+      detail: 'The "Near me" tab shows lift clubs on your route. Post a lift request when you need a ride — drivers will reach out.',
+      color: AppColors.success,
+    ),
+    FeatureGuide(
+      emoji: '🌱',
+      title: 'Every Ride Counts',
+      description: 'Track your savings and environmental impact',
+      detail: 'See fuel saved, CO₂ reduced, and money kept in your pocket. Share your stats and earn commuter badges!',
       color: AppColors.info,
     ),
   ],

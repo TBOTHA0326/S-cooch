@@ -91,7 +91,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                 const SizedBox(height: 10),
 
                 Text(
-                  'Choose how you\'d like to use S\'cooch. You can change this anytime.',
+                  'Choose how you\'d like to use S\'cooch. You can always change this later in your profile.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
                 ).animate().fadeIn(delay: 150.ms),
 
@@ -102,9 +102,9 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                   role: 'Driver',
                   icon: Icons.directions_car_rounded,
                   gradient: const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
-                  title: 'Driver',
-                  description: 'Create routes and manage passengers. Earn contributions from your lift club.',
-                  tags: const ['Plan trips', 'Split costs', 'Earn extra'],
+                  title: 'I\'m a driver',
+                  description: 'I drive to work and want passengers to share my route and split fuel costs.',
+                  tags: const ['Create trips', 'Accept passengers', 'Earn contributions'],
                   selected: _selectedRole == 'Driver',
                   loading: _loading && _selectedRole == 'Driver',
                   disabled: _loading,
@@ -116,16 +116,32 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
                 // Passenger card
                 _RoleCard(
                   role: 'Passenger',
-                  icon: Icons.person_rounded,
+                  icon: Icons.airline_seat_recline_normal_rounded,
                   gradient: const [Color(0xFF84CC16), Color(0xFF65A30D)],
-                  title: 'Passenger',
-                  description: 'Find shared rides and save on your daily commute costs effortlessly.',
-                  tags: const ['Find matches', 'Save fuel', 'Community'],
+                  title: 'I\'m a passenger',
+                  description: 'I\'m looking for a lift and want to find drivers on my daily route.',
+                  tags: const ['Find matches', 'Request rides', 'Save on costs'],
                   selected: _selectedRole == 'Passenger',
                   loading: _loading && _selectedRole == 'Passenger',
                   disabled: _loading,
                   onTap: () => _selectRole('Passenger'),
                 ).animate().fadeIn(delay: 280.ms).slideY(begin: 0.06, end: 0),
+
+                const SizedBox(height: 16),
+
+                // Both card
+                _RoleCard(
+                  role: 'Both',
+                  icon: Icons.swap_horiz_rounded,
+                  gradient: const [Color(0xFF8B5CF6), Color(0xFF6D28D9)],
+                  title: 'I do both',
+                  description: 'Sometimes I drive, sometimes I need a lift. I want access to everything.',
+                  tags: const ['Full access', 'Driver + Passenger', 'Most flexible'],
+                  selected: _selectedRole == 'Both',
+                  loading: _loading && _selectedRole == 'Both',
+                  disabled: _loading,
+                  onTap: () => _selectRole('Both'),
+                ).animate().fadeIn(delay: 340.ms).slideY(begin: 0.06, end: 0),
               ],
             ),
           ),

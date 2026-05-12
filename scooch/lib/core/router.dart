@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/auth_provider.dart';
 import '../screens/auth/login_screen.dart';
-import '../screens/auth/register_screen.dart';
 import '../screens/onboarding/intro_screen.dart';
 import '../screens/onboarding/profile_setup_screen.dart';
 import '../screens/onboarding/role_selection_screen.dart';
@@ -18,6 +17,7 @@ import '../screens/driver/driver_earnings_screen.dart';
 import '../screens/driver/trip_manage_screen.dart';
 import '../screens/passenger/request_ride_screen.dart';
 import '../screens/passenger/my_requests_screen.dart';
+import '../screens/passenger/post_lift_request_screen.dart';
 import '../screens/matches/matches_screen.dart';
 import '../screens/groups/groups_screen.dart';
 import '../screens/groups/group_detail_screen.dart';
@@ -115,6 +115,7 @@ GoRouter createRouter(AuthProvider auth) {
         builder: (_, state) => RequestRideScreen(trip: state.extra as dynamic),
       ),
       GoRoute(path: '/passenger/my-requests', builder: (_, __) => const MyRequestsScreen()),
+      GoRoute(path: '/passenger/post-lift-request', builder: (_, __) => const PostLiftRequestScreen()),
       GoRoute(path: '/matches', builder: (_, __) => const MatchesScreen()),
       GoRoute(
         path: '/groups',

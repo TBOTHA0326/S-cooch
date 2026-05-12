@@ -49,11 +49,14 @@ class _ScoochAppState extends State<ScoochApp> {
         ChangeNotifierProvider(create: (_) => TripsProvider()),
         ChangeNotifierProvider(create: (_) => TripRequestsProvider()),
       ],
-      child: MaterialApp.router(
-        title: 'S\'cooch',
-        theme: AppTheme.light,
-        routerConfig: _router,
-        debugShowCheckedModeBanner: false,
+      child: GestureDetector(
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: MaterialApp.router(
+          title: 'S\'cooch',
+          theme: AppTheme.light,
+          routerConfig: _router,
+          debugShowCheckedModeBanner: false,
+        ),
       ),
     );
   }

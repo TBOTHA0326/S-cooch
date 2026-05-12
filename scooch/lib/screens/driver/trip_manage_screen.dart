@@ -6,7 +6,6 @@ import '../../core/theme.dart';
 import '../../models/trip.dart';
 import '../../providers/trips_provider.dart';
 import '../../providers/trip_requests_provider.dart';
-import '../../providers/auth_provider.dart';
 import '../../services/supabase_service.dart';
 import '../../widgets/common/scooch_card.dart';
 import '../../widgets/common/avatar_widget.dart';
@@ -211,9 +210,10 @@ class _PassengerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = passenger['passenger_name'] as String? ?? 'Passenger';
-    final nickname = passenger['passenger_nickname'] as String? ?? '';
-    final avatarUrl = passenger['passenger_avatar_url'] as String?;
+    final profile = passenger['profiles'] as Map<String, dynamic>?;
+    final name = profile?['display_name'] as String? ?? passenger['passenger_name'] as String? ?? 'Passenger';
+    final nickname = profile?['nickname'] as String? ?? passenger['passenger_nickname'] as String? ?? '';
+    final avatarUrl = profile?['avatar_url'] as String? ?? passenger['passenger_avatar_url'] as String?;
     final pickup = passenger['pickup_location'] as String? ?? '';
     final diversionKm = (passenger['pickup_diversion_km'] as num?)?.toDouble();
 

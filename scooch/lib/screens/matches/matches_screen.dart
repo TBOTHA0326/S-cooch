@@ -60,12 +60,46 @@ class _MatchesScreenState extends State<MatchesScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _searched && _matches.isEmpty
               ? _EmptyMatches()
-              : ListView.separated(
-                  padding: const EdgeInsets.all(24),
-                  itemCount: _matches.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (_, i) => _MatchCard(match: _matches[i], index: i),
+              : Column(
+                  children: [
+                    _MatchesExplainer(),
+                    Expanded(
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                        itemCount: _matches.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (_, i) => _MatchCard(match: _matches[i], index: i),
+                      ),
+                    ),
+                  ],
                 ),
+    );
+  }
+}
+
+class _MatchesExplainer extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.info_outline, color: AppColors.primary, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Match % is based on your route, destination, and departure time. Tap a person to request a ride or connect.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.primary),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -328,7 +362,9 @@ class _MatchDetailSheetState extends State<_MatchDetailSheet> {
                 child: const Text('View my requests'),
               ),
             ] else if (isDriver) ...[
-              Text('Request a ride', style: Theme.of(context).textTheme.titleMedium),
+              Text('Request a seat on their trip', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text('Choose one of their active trips below, then enter where you\'d like to be picked up.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 12),
               if (_loadingTrips)
                 const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
@@ -340,7 +376,7 @@ class _MatchDetailSheetState extends State<_MatchDetailSheet> {
                     children: [
                       const Icon(Icons.info_outline, color: AppColors.textSecondary, size: 18),
                       const SizedBox(width: 10),
-                      Expanded(child: Text('No active trips from this driver right now.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary))),
+                      Expanded(child: Text('This driver has no active trips right now. Try browsing lift clubs in the Groups tab instead.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary))),
                     ],
                   ),
                 )

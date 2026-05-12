@@ -34,15 +34,23 @@ class _DriverTripsScreenState extends State<DriverTripsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Trips'),
+        title: const Text('My trips'),
         centerTitle: true,
         elevation: 0,
+        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.go('/home')),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.bar_chart_rounded),
+            tooltip: 'Earnings',
+            onPressed: () => context.go('/driver/earnings'),
+          ),
+        ],
       ),
       body: SafeArea(
         child: trips.loading
             ? const Center(child: CircularProgressIndicator())
             : trips.trips.isEmpty
-                ? _EmptyState()
+                ? const _EmptyState()
                 : RefreshIndicator(
                     onRefresh: () async => _loadTrips(),
                     child: ListView.builder(
@@ -67,27 +75,83 @@ class _DriverTripsScreenState extends State<DriverTripsScreen> {
 }
 
 class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
   @override
   Widget build(BuildContext context) {
-    return Center(
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(28),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.directions_car_outlined, color: AppColors.textSecondary, size: 48),
-          const SizedBox(height: 16),
-          Text('No trips yet', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 24),
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: AppColors.primaryLight, shape: BoxShape.circle),
+            child: const Icon(Icons.directions_car_outlined, color: AppColors.primary, size: 48),
+          ),
+          const SizedBox(height: 20),
+          Text('No trips yet', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           Text(
-            'Create your first recurring trip to get started.',
+            'Create a trip for your daily commute. Passengers nearby can request to ride with you — splitting costs and saving fuel.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: () => context.go('/driver/trip-planner'),
-            icon: const Icon(Icons.add),
-            label: const Text('Create Trip'),
+          const SizedBox(height: 28),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => context.go('/driver/trip-planner'),
+              icon: const Icon(Icons.add_road_rounded),
+              label: const Text('Create my first trip'),
+            ),
           ),
+          const SizedBox(height: 24),
+          _HowItWorksBanner(),
+        ],
+      ),
+    );
+  }
+}
+
+class _HowItWorksBanner extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceVariant,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('How it works', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 12),
+          for (final item in [
+            (Icons.add_circle_outline, '1. Create a trip', 'Set your route, departure time, and max passengers'),
+            (Icons.person_add_outlined, '2. Accept passengers', 'Passengers nearby request to join your route'),
+            (Icons.attach_money_rounded, '3. Split the costs', 'Fuel costs are split equally — everyone saves'),
+          ]) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(item.$1, size: 18, color: AppColors.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.$2, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      Text(item.$3, style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
         ],
       ),
     );

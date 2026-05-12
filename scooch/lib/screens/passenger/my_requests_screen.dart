@@ -176,6 +176,11 @@ class _RequestCard extends StatelessWidget {
     final pickup = request['pickup_location'] as String? ?? '';
     final diversionKm = (request['pickup_diversion_km'] as num?)?.toDouble();
     final createdAt = request['created_at'] as String? ?? '';
+    final trip = request['trips'] as Map<String, dynamic>?;
+    final tripName = trip?['name'] as String?;
+    final tripFrom = trip?['home_area'] as String?;
+    final tripTo = trip?['destination'] as String?;
+    final tripTime = trip?['departure_time'] as String?;
 
     return Container(
       decoration: BoxDecoration(
@@ -214,6 +219,18 @@ class _RequestCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          if (tripName != null) ...[
+            _InfoLine(icon: Icons.directions_car_outlined, text: tripName),
+            const SizedBox(height: 4),
+          ],
+          if (tripFrom != null && tripTo != null) ...[
+            _InfoLine(icon: Icons.route_outlined, text: '$tripFrom → $tripTo'),
+            const SizedBox(height: 4),
+          ],
+          if (tripTime != null) ...[
+            _InfoLine(icon: Icons.schedule, text: 'Departs $tripTime'),
+            const SizedBox(height: 4),
+          ],
           _InfoLine(icon: Icons.place_outlined, text: 'Pickup: $pickup'),
           if (diversionKm != null && diversionKm > 0) ...[
             const SizedBox(height: 6),
@@ -228,7 +245,7 @@ class _RequestCard extends StatelessWidget {
                 children: [
                   const Icon(Icons.celebration_outlined, color: AppColors.success, size: 16),
                   const SizedBox(width: 8),
-                  const Expanded(child: Text("You're in! Check your lift club group for details.", style: TextStyle(fontSize: 12, color: AppColors.success))),
+                  const Expanded(child: Text("You're in! The driver has accepted your request.", style: TextStyle(fontSize: 12, color: AppColors.success))),
                 ],
               ),
             ),

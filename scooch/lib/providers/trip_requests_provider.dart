@@ -41,12 +41,11 @@ class TripRequestsProvider extends ChangeNotifier {
           schema: 'public',
           table: 'trip_requests',
           filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'trip_id', value: tripId),
-          callback: (payload) {
-            final newReq = RideRequest.fromMap(payload.newRecord);
-            if (!_pendingRequests.any((r) => r.id == newReq.id)) {
-              _pendingRequests.insert(0, newReq);
-              notifyListeners();
-            }
+          callback: (payload) async {
+            // Re-fetch from DB to get joined profile data
+            final newRequests = await SupabaseService.getPendingRequestsForTrip(tripId);
+            _pendingRequests = newRequests;
+            notifyListeners();
           },
         )
         .onPostgresChanges(

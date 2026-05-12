@@ -50,7 +50,12 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   String _formatTime(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   Future<void> _create() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please fill in all required fields'), backgroundColor: AppColors.warning),
+      );
+      return;
+    }
     final profile = context.read<AuthProvider>().profile;
     if (profile == null) return;
 
@@ -77,12 +82,16 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
     if (mounted) {
       if (ok) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Lift club created!'), backgroundColor: AppColors.success),
+          const SnackBar(content: Text('Lift club created! 🎉'), backgroundColor: AppColors.success),
         );
         context.go('/groups');
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to create group'), backgroundColor: AppColors.error),
+          const SnackBar(
+            content: Text('Could not create lift club. Check your connection and try again.'),
+            backgroundColor: AppColors.error,
+            duration: Duration(seconds: 5),
+          ),
         );
       }
     }

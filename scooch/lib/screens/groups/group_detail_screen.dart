@@ -9,6 +9,7 @@ import '../../providers/groups_provider.dart';
 import '../../services/supabase_service.dart';
 import '../../widgets/common/scooch_card.dart';
 import '../../widgets/common/section_header.dart';
+import '../../widgets/common/avatar_widget.dart';
 import 'package:intl/intl.dart';
 
 class GroupDetailScreen extends StatefulWidget {
@@ -19,10 +20,13 @@ class GroupDetailScreen extends StatefulWidget {
   State<GroupDetailScreen> createState() => _GroupDetailScreenState();
 }
 
-class _GroupDetailScreenState extends State<GroupDetailScreen> {
+class _GroupDetailScreenState extends State<GroupDetailScreen> with SingleTickerProviderStateMixin {
   RideGroup? _group;
   List<TripCost> _costs = [];
+  List<Map<String, dynamic>> _members = [];
   bool _loading = true;
+  String? _myRequestStatus;
+  late final TabController _tabs = TabController(length: 2, vsync: this);
 
   @override
   void initState() {
@@ -30,17 +34,37 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
-    final groups = context.read<GroupsProvider>();
+    // Capture context-dependent data before any awaits
+    final profile = context.read<AuthProvider>().profile;
+    setState(() => _loading = true);
     try {
-      final g = groups.myGroups.firstWhere((g) => g.id == widget.groupId);
+      final g = await SupabaseService.getGroupById(widget.groupId);
       final costs = await SupabaseService.getGroupCosts(widget.groupId);
-      setState(() {
-        _group = g;
-        _costs = costs;
-      });
-    } catch (_) {} finally {
-      setState(() => _loading = false);
+      final members = await SupabaseService.getGroupMembers(widget.groupId);
+
+      String? requestStatus;
+      if (profile != null && g != null && g.driverId != profile.id) {
+        requestStatus = await SupabaseService.getPassengerGroupRequestStatus(widget.groupId, profile.id);
+      }
+
+      if (mounted) {
+        setState(() {
+          _group = g;
+          _costs = costs;
+          _members = members;
+          _myRequestStatus = requestStatus;
+        });
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -52,7 +76,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     if (_loading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (_group == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Group'), leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.go('/groups'))),
+        appBar: AppBar(
+          title: const Text('Group'),
+          leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.go('/groups')),
+        ),
         body: const Center(child: Text('Group not found')),
       );
     }
@@ -69,50 +96,82 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               onPressed: () => context.go('/groups/${widget.groupId}/cost'),
             ),
         ],
+        bottom: TabBar(
+          controller: _tabs,
+          indicatorColor: AppColors.primary,
+          labelColor: AppColors.primary,
+          unselectedLabelColor: AppColors.textSecondary,
+          tabs: const [
+            Tab(text: 'Info'),
+            Tab(text: 'Members & costs'),
+          ],
+        ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
+      body: TabBarView(
+        controller: _tabs,
         children: [
-          _GroupHeader(group: _group!),
-          const SizedBox(height: 24),
-          _RouteCard(group: _group!),
-          const SizedBox(height: 24),
-          SectionHeader(
-            title: 'Trip costs',
-            action: isDriver ? 'Add' : null,
-            onAction: isDriver ? () => context.go('/groups/${widget.groupId}/cost') : null,
+          _InfoTab(group: _group!, isDriver: isDriver, groupId: widget.groupId),
+          _MembersCostsTab(
+            group: _group!,
+            costs: _costs,
+            members: _members,
+            isDriver: isDriver,
+            groupId: widget.groupId,
+            onCostAdded: _load,
           ),
-          const SizedBox(height: 12),
-          if (_costs.isEmpty)
-            ScoochCard(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.receipt_outlined, color: AppColors.textSecondary, size: 36),
-                      const SizedBox(height: 8),
-                      Text('No trip costs recorded yet', style: Theme.of(context).textTheme.bodyMedium),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          else
-            ..._costs.map((c) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _CostCard(cost: c),
-                )),
         ],
       ),
-      floatingActionButton: !isDriver
-          ? FloatingActionButton.extended(
-              onPressed: _requestToJoin,
-              backgroundColor: AppColors.primary,
-              icon: const Icon(Icons.person_add_outlined, color: Colors.white),
-              label: const Text('Request to join', style: TextStyle(color: Colors.white)),
-            )
-          : null,
+      floatingActionButton: !isDriver ? _buildJoinFAB(profile, isDriver) : null,
+    );
+  }
+
+  Widget? _buildJoinFAB(dynamic profile, bool isDriver) {
+    if (isDriver) return null;
+
+    // Already a member (in myGroups)
+    final groupsProvider = context.read<GroupsProvider>();
+    final alreadyMember = groupsProvider.myGroups.any((g) => g.id == widget.groupId);
+    if (alreadyMember) {
+      return FloatingActionButton.extended(
+        onPressed: null,
+        backgroundColor: AppColors.success,
+        icon: const Icon(Icons.check_circle, color: Colors.white),
+        label: const Text('Member', style: TextStyle(color: Colors.white)),
+      );
+    }
+
+    if (_myRequestStatus == 'pending') {
+      return FloatingActionButton.extended(
+        onPressed: null,
+        backgroundColor: AppColors.warning,
+        icon: const Icon(Icons.hourglass_empty, color: Colors.white),
+        label: const Text('Request pending', style: TextStyle(color: Colors.white)),
+      );
+    }
+
+    if (_myRequestStatus == 'accepted') {
+      return FloatingActionButton.extended(
+        onPressed: null,
+        backgroundColor: AppColors.success,
+        icon: const Icon(Icons.check_circle, color: Colors.white),
+        label: const Text('Accepted!', style: TextStyle(color: Colors.white)),
+      );
+    }
+
+    if (_myRequestStatus == 'declined') {
+      return FloatingActionButton.extended(
+        onPressed: _requestToJoin,
+        backgroundColor: AppColors.primary,
+        icon: const Icon(Icons.refresh, color: Colors.white),
+        label: const Text('Request again', style: TextStyle(color: Colors.white)),
+      );
+    }
+
+    return FloatingActionButton.extended(
+      onPressed: _requestToJoin,
+      backgroundColor: AppColors.primary,
+      icon: const Icon(Icons.person_add_outlined, color: Colors.white),
+      label: const Text('Request to join', style: TextStyle(color: Colors.white)),
     );
   }
 
@@ -131,22 +190,36 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       context: context,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (_) => _JoinSheet(
+      builder: (_) => _JoinRequestSheet(
         group: _group!,
-        onJoin: () async {
+        onConfirm: () async {
           Navigator.pop(context);
           try {
-            await SupabaseService.joinGroup(widget.groupId, profile.id);
+            await SupabaseService.sendGroupJoinRequest(
+              widget.groupId,
+              profile.id,
+              profile.displayName,
+            );
+            // Notify the driver
+            await SupabaseService.sendNotification(
+              _group!.driverId,
+              title: 'New join request',
+              body: '${profile.displayName} wants to join "${_group!.name}"',
+              type: 'info',
+            );
             if (mounted) {
-              setState(() => _group = _group!.copyWith(currentMembers: _group!.currentMembers + 1));
+              setState(() => _myRequestStatus = 'pending');
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('You\'ve joined the lift club!'), backgroundColor: AppColors.success),
+                const SnackBar(content: Text('Request sent! Waiting for driver approval.'), backgroundColor: AppColors.success),
               );
             }
           } catch (e) {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(e.toString().contains('duplicate') ? 'You\'re already in this group' : 'Failed to join: $e'), backgroundColor: AppColors.error),
+                SnackBar(
+                  content: Text(e.toString().contains('duplicate') ? 'You already have a pending request' : 'Failed to send request'),
+                  backgroundColor: AppColors.error,
+                ),
               );
             }
           }
@@ -156,9 +229,182 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   }
 }
 
+// ── Info Tab ─────────────────────────────────────────────────────────────────
+
+class _InfoTab extends StatelessWidget {
+  final RideGroup group;
+  final bool isDriver;
+  final String groupId;
+  const _InfoTab({required this.group, required this.isDriver, required this.groupId});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        _GroupHeader(group: group, isDriver: isDriver),
+        const SizedBox(height: 24),
+        _RouteCard(group: group),
+      ],
+    );
+  }
+}
+
+// ── Members & Costs Tab ───────────────────────────────────────────────────────
+
+class _MembersCostsTab extends StatelessWidget {
+  final RideGroup group;
+  final List<TripCost> costs;
+  final List<Map<String, dynamic>> members;
+  final bool isDriver;
+  final String groupId;
+  final VoidCallback onCostAdded;
+
+  const _MembersCostsTab({
+    required this.group,
+    required this.costs,
+    required this.members,
+    required this.isDriver,
+    required this.groupId,
+    required this.onCostAdded,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        if (isDriver)
+          Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.primaryLight,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.receipt_long_outlined, size: 16, color: AppColors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'After each trip, tap "Add" to record costs. The app splits them equally across all members.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.primary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        SectionHeader(title: 'Members (${members.length + 1})'),
+        const SizedBox(height: 12),
+        _MembersSection(group: group, members: members),
+        const SizedBox(height: 24),
+        SectionHeader(
+          title: 'Trip costs',
+          action: isDriver ? 'Add' : null,
+          onAction: isDriver ? () => context.go('/groups/$groupId/cost') : null,
+        ),
+        const SizedBox(height: 12),
+        if (costs.isEmpty)
+          ScoochCard(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  children: [
+                    const Icon(Icons.receipt_outlined, color: AppColors.textSecondary, size: 36),
+                    const SizedBox(height: 8),
+                    Text('No trip costs recorded yet', style: Theme.of(context).textTheme.bodyMedium),
+                    const SizedBox(height: 4),
+                    Text(
+                      isDriver ? 'Tap "Add" above to record your first trip cost.' : 'Your driver will record costs here after each trip.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        else
+          ...costs.map((c) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _CostCard(cost: c),
+              )),
+      ],
+    );
+  }
+}
+
+class _MembersSection extends StatelessWidget {
+  final RideGroup group;
+  final List<Map<String, dynamic>> members;
+  const _MembersSection({required this.group, required this.members});
+
+  @override
+  Widget build(BuildContext context) {
+    return ScoochCard(
+      child: Column(
+        children: [
+          // Driver row
+          _MemberRow(
+            name: group.driverName,
+            label: 'Driver',
+            labelColor: AppColors.primary,
+            avatarUrl: null,
+          ),
+          if (members.isNotEmpty) const Divider(height: 16),
+          ...members.map((m) {
+            final profile = m['profiles'] as Map<String, dynamic>? ?? {};
+            final name = profile['display_name'] as String? ?? 'Member';
+            final avatarUrl = profile['avatar_url'] as String?;
+            return _MemberRow(
+              name: name,
+              label: 'Passenger',
+              labelColor: AppColors.accentDark,
+              avatarUrl: avatarUrl,
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemberRow extends StatelessWidget {
+  final String name;
+  final String label;
+  final Color labelColor;
+  final String? avatarUrl;
+  const _MemberRow({required this.name, required this.label, required this.labelColor, this.avatarUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          AvatarWidget(avatarUrl: avatarUrl, displayName: name, size: 36),
+          const SizedBox(width: 12),
+          Expanded(child: Text(name, style: Theme.of(context).textTheme.bodyLarge)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(color: labelColor.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
+            child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: labelColor)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Shared Widgets ────────────────────────────────────────────────────────────
+
 class _GroupHeader extends StatelessWidget {
   final RideGroup group;
-  const _GroupHeader({required this.group});
+  final bool isDriver;
+  const _GroupHeader({required this.group, required this.isDriver});
 
   @override
   Widget build(BuildContext context) {
@@ -168,13 +414,39 @@ class _GroupHeader extends StatelessWidget {
         children: [
           Container(
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.12), shape: BoxShape.circle),
-            child: const Icon(Icons.directions_car, color: AppColors.primary, size: 32),
+            decoration: BoxDecoration(
+              color: isDriver ? AppColors.primary.withValues(alpha: 0.12) : AppColors.accent.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              isDriver ? Icons.drive_eta : Icons.airline_seat_recline_normal,
+              color: isDriver ? AppColors.primary : AppColors.accentDark,
+              size: 32,
+            ),
           ),
           const SizedBox(height: 12),
           Text(group.name, style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
           const SizedBox(height: 4),
-          Text('Driver: ${group.driverName}', style: Theme.of(context).textTheme.bodyMedium),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isDriver ? AppColors.primary.withValues(alpha: 0.1) : AppColors.accent.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  isDriver ? 'You are the driver' : 'Driver: ${group.driverName}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: isDriver ? AppColors.primary : AppColors.accentDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -401,10 +673,10 @@ class _CostCardState extends State<_CostCard> {
   }
 }
 
-class _JoinSheet extends StatelessWidget {
+class _JoinRequestSheet extends StatelessWidget {
   final RideGroup group;
-  final VoidCallback onJoin;
-  const _JoinSheet({required this.group, required this.onJoin});
+  final VoidCallback onConfirm;
+  const _JoinRequestSheet({required this.group, required this.onConfirm});
 
   @override
   Widget build(BuildContext context) {
@@ -416,9 +688,12 @@ class _JoinSheet extends StatelessWidget {
         children: [
           Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.textSecondary.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)))),
           const SizedBox(height: 20),
-          Text('Join ${group.name}?', style: Theme.of(context).textTheme.titleLarge),
+          Text('Request to join "${group.name}"?', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
-          Text('You\'ll be joining this lift club as a passenger. The driver will see you in their group.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary)),
+          Text(
+            'Your request will be sent to the driver for approval. You\'ll be notified when they respond.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          ),
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(14),
@@ -436,7 +711,7 @@ class _JoinSheet extends StatelessWidget {
           const SizedBox(height: 24),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(onPressed: onJoin, child: const Text('Confirm join')),
+            child: ElevatedButton(onPressed: onConfirm, child: const Text('Send join request')),
           ),
           const SizedBox(height: 8),
           SizedBox(

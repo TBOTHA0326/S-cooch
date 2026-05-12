@@ -52,6 +52,10 @@ class _DriverEarningsScreenState extends State<DriverEarningsScreen> {
         title: const Text('Earnings'),
         centerTitle: true,
         elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.go('/driver/trips'),
+        ),
       ),
       body: SafeArea(
         child: trips.loading
@@ -161,24 +165,30 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.trending_down, color: AppColors.textSecondary, size: 48),
-          const SizedBox(height: 16),
-          Text('No active trips', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Text(
-            'Create and activate trips to start earning.',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: () => context.go('/driver/trip-planner'),
-            child: const Text('Create Trip'),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 40),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.trending_down, color: AppColors.textSecondary, size: 48),
+            const SizedBox(height: 16),
+            Text('No active trips', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text(
+              'Create and activate trips to start earning.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: 200,
+              child: ElevatedButton(
+                onPressed: () => context.go('/driver/trip-planner'),
+                child: const Text('Create trip'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

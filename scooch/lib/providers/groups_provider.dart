@@ -7,10 +7,12 @@ import '../services/supabase_service.dart';
 class GroupsProvider extends ChangeNotifier {
   List<RideGroup> _myGroups = [];
   List<RideRequest> _pendingRequests = [];
+  List<Map<String, dynamic>> _pendingGroupRequests = [];
   bool _loading = false;
 
   List<RideGroup> get myGroups => _myGroups;
   List<RideRequest> get pendingRequests => _pendingRequests;
+  List<Map<String, dynamic>> get pendingGroupRequests => _pendingGroupRequests;
   bool get loading => _loading;
 
   Future<void> loadMyGroups(String userId) async {
@@ -33,12 +35,55 @@ class GroupsProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> loadPendingGroupRequests(String driverId) async {
+    try {
+      _pendingGroupRequests = await SupabaseService.getPendingGroupRequests(driverId);
+      notifyListeners();
+    } catch (_) {}
+  }
+
   Future<bool> createGroup(RideGroup group) async {
     try {
       final id = await SupabaseService.createGroup(group);
       final created = RideGroup.fromMap({...group.toMap(), 'id': id, 'created_at': DateTime.now().toIso8601String()});
       _myGroups.insert(0, created);
       notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> respondToGroupRequest(
+    String requestId,
+    String status,
+    String driverId, {
+    String? groupId,
+    String? passengerId,
+  }) async {
+    try {
+      await SupabaseService.respondToGroupRequest(requestId, status, groupId: groupId, passengerId: passengerId);
+      _pendingGroupRequests.removeWhere((r) => r['id'] == requestId);
+      notifyListeners();
+
+      // Send notification to passenger
+      if (passengerId != null) {
+        final accepted = status == 'accepted';
+        await SupabaseService.sendNotification(
+          passengerId,
+          title: accepted ? 'Join request accepted!' : 'Join request declined',
+          body: accepted
+              ? 'You\'ve been added to the lift club. Check your groups.'
+              : 'The driver couldn\'t accommodate your request. Try another group.',
+          type: accepted ? 'success' : 'info',
+        );
+      }
+
+      // Refresh groups if accepted (member count changed)
+      if (status == 'accepted') {
+        await loadMyGroups(driverId);
+      }
+
       return true;
     } catch (_) {
       return false;
