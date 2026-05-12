@@ -17,6 +17,8 @@ class UserProfile {
   final double fuelSavedLitres;
   final bool onboardingComplete;
   final DateTime createdAt;
+  final double? fuelConsumption;      // L/100km
+  final double? fuelPricePerLitre;    // R per litre
 
   const UserProfile({
     required this.id,
@@ -37,6 +39,8 @@ class UserProfile {
     this.fuelSavedLitres = 0,
     this.onboardingComplete = false,
     required this.createdAt,
+    this.fuelConsumption,
+    this.fuelPricePerLitre,
   });
 
   bool get isDriver => role == 'Driver' || role == 'Both';
@@ -62,6 +66,8 @@ class UserProfile {
       fuelSavedLitres: (map['fuel_saved_litres'] as num?)?.toDouble() ?? 0,
       onboardingComplete: map['onboarding_complete'] as bool? ?? false,
       createdAt: DateTime.parse(map['created_at'] as String),
+      fuelConsumption: (map['fuel_consumption'] as num?)?.toDouble(),
+      fuelPricePerLitre: (map['fuel_price_per_litre'] as num?)?.toDouble(),
     );
   }
 
@@ -84,6 +90,8 @@ class UserProfile {
       'total_rides': totalRides,
       'fuel_saved_litres': fuelSavedLitres,
       'onboarding_complete': onboardingComplete,
+      'fuel_consumption': fuelConsumption,
+      'fuel_price_per_litre': fuelPricePerLitre,
     };
   }
 
@@ -103,6 +111,8 @@ class UserProfile {
     int? totalRides,
     double? fuelSavedLitres,
     bool? onboardingComplete,
+    double? fuelConsumption,
+    double? fuelPricePerLitre,
   }) {
     return UserProfile(
       id: id,
@@ -123,6 +133,8 @@ class UserProfile {
       fuelSavedLitres: fuelSavedLitres ?? this.fuelSavedLitres,
       onboardingComplete: onboardingComplete ?? this.onboardingComplete,
       createdAt: createdAt,
+      fuelConsumption: fuelConsumption ?? this.fuelConsumption,
+      fuelPricePerLitre: fuelPricePerLitre ?? this.fuelPricePerLitre,
     );
   }
 }

@@ -24,6 +24,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _destCtrl;
   late final TextEditingController _vehicleMakeCtrl;
   late final TextEditingController _vehicleModelCtrl;
+  late final TextEditingController _consumptionCtrl;
+  late final TextEditingController _fuelPriceCtrl;
   late String _role;
   late TimeOfDay _departure;
   late TimeOfDay _returnTime;
@@ -40,6 +42,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _destCtrl = TextEditingController(text: p.destination);
     _vehicleMakeCtrl = TextEditingController(text: p.vehicleMake ?? '');
     _vehicleModelCtrl = TextEditingController(text: p.vehicleModel ?? '');
+    _consumptionCtrl = TextEditingController(text: (p.fuelConsumption ?? 8.5).toStringAsFixed(1));
+    _fuelPriceCtrl = TextEditingController(text: (p.fuelPricePerLitre ?? 22.00).toStringAsFixed(2));
     _role = p.role;
     _vehicleSeats = p.vehicleSeats ?? 3;
 
@@ -57,6 +61,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _destCtrl.dispose();
     _vehicleMakeCtrl.dispose();
     _vehicleModelCtrl.dispose();
+    _consumptionCtrl.dispose();
+    _fuelPriceCtrl.dispose();
     super.dispose();
   }
 
@@ -99,6 +105,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       vehicleMake: _vehicleMakeCtrl.text.trim().isEmpty ? null : _vehicleMakeCtrl.text.trim(),
       vehicleModel: _vehicleModelCtrl.text.trim().isEmpty ? null : _vehicleModelCtrl.text.trim(),
       vehicleSeats: _role != 'Passenger' ? _vehicleSeats : null,
+      fuelConsumption: _role != 'Passenger' ? (double.tryParse(_consumptionCtrl.text) ?? 8.5) : null,
+      fuelPricePerLitre: _role != 'Passenger' ? (double.tryParse(_fuelPriceCtrl.text) ?? 22.00) : null,
     );
     final ok = await auth.saveProfile(updated);
     if (mounted) {
@@ -209,6 +217,40 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 TextFormField(controller: _vehicleMakeCtrl, decoration: const InputDecoration(labelText: 'Make', prefixIcon: Icon(Icons.directions_car_outlined))),
                 const SizedBox(height: 12),
                 TextFormField(controller: _vehicleModelCtrl, decoration: const InputDecoration(labelText: 'Model', prefixIcon: Icon(Icons.directions_car_filled_outlined))),
+                const SizedBox(height: 16),
+                Text('Fuel cost settings', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 6),
+                Text('Used to auto-calculate trip costs from distance.', style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _consumptionCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Consumption (L/100km)',
+                          prefixIcon: Icon(Icons.local_gas_station_outlined),
+                          hintText: '8.5',
+                        ),
+                        validator: (v) => double.tryParse(v ?? '') != null ? null : 'Enter a number',
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _fuelPriceCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Fuel price (R/L)',
+                          prefixIcon: Icon(Icons.attach_money_outlined),
+                          hintText: '22.00',
+                        ),
+                        validator: (v) => double.tryParse(v ?? '') != null ? null : 'Enter a number',
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 16),
                 Text('Passenger seats', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 10),

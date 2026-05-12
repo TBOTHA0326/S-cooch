@@ -717,27 +717,60 @@ class _GroupsPreviewState extends State<_GroupsPreview> {
     }
 
     if (groups.myGroups.isEmpty) {
-      return ScoochCard(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(16),
+      return GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          context.go(widget.isDriver ? '/groups/create' : '/groups');
+        },
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.2), width: 1.5),
+            boxShadow: AppShadows.sm,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.gradientStart, AppColors.gradientEnd],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  widget.isDriver ? Icons.add_road_rounded : Icons.search_rounded,
+                  color: Colors.white, size: 26,
+                ),
               ),
-              child: const Icon(Icons.directions_car_rounded, color: AppColors.primary, size: 32),
-            ),
-            const SizedBox(height: 14),
-            Text('No groups yet', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 6),
-            Text(
-              widget.isDriver ? 'Create a group and invite passengers.' : 'Find a lift club to join.',
-              style: Theme.of(context).textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-          ],
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.isDriver ? 'Create your first lift club' : 'Find a lift club to join',
+                      style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      widget.isDriver
+                          ? 'Set your route, times, and seat count — takes 30 seconds.'
+                          : 'Browse groups on your route and request to join.',
+                      style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.arrow_forward_ios_rounded, color: AppColors.primary, size: 14),
+            ],
+          ),
         ),
       );
     }
@@ -822,7 +855,7 @@ class _GroupSkeleton extends StatelessWidget {
   }
 }
 
-// ─── Onboarding Nudges ────────────────────────────────────────────────────────
+// ─── Onboarding Nudges / Getting Started ─────────────────────────────────────
 
 class _OnboardingNudges extends StatelessWidget {
   final dynamic profile;
@@ -830,88 +863,287 @@ class _OnboardingNudges extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nudges = <_NudgeData>[];
+    final isDriver = profile.isDriver as bool;
+    final hasGroups = context.watch<GroupsProvider>().myGroups.isNotEmpty;
+    final totalRides = profile.totalRides as int;
 
-    if (profile.avatarUrl == null || (profile.avatarUrl as String).isEmpty) {
-      nudges.add(_NudgeData(icon: Icons.camera_alt_rounded, color: AppColors.primary, title: 'Add a profile photo', subtitle: 'Help your lift club recognise you.', action: 'Add photo', route: '/profile/edit'));
-    }
-    if ((profile.nickname as String).isEmpty) {
-      nudges.add(_NudgeData(icon: Icons.tag_rounded, color: AppColors.accentDark, title: 'Pick a commuter nickname', subtitle: 'Stand out with a fun handle.', action: 'Set nickname', route: '/profile/edit'));
-    }
-    if (profile.totalRides == 0) {
-      nudges.add(_NudgeData(icon: Icons.search_rounded, color: AppColors.success, title: 'Find your first match', subtitle: 'See who\'s on your route.', action: 'Find matches', route: '/matches'));
-    }
+    // Once user has groups AND has done rides, graduate them out of getting-started
+    if (hasGroups && totalRides > 0) return const SizedBox.shrink();
 
-    if (nudges.isEmpty) return const SizedBox.shrink();
+    final steps = isDriver ? _driverSteps(hasGroups) : _passengerSteps(hasGroups);
+    if (steps.isEmpty) return const SizedBox.shrink();
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ...nudges.asMap().entries.map((e) {
-          final n = e.value;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+        _GettingStartedCard(isDriver: isDriver, steps: steps),
+        const SizedBox(height: 20),
+      ],
+    ).animate().fadeIn(duration: 400.ms);
+  }
+
+  List<_StepData> _driverSteps(bool hasGroups) => [
+    _StepData(
+      number: 1,
+      icon: Icons.directions_car_rounded,
+      color: AppColors.primary,
+      title: 'Create your lift club',
+      subtitle: 'Set your route, times, and how many passengers you can take.',
+      action: 'Create now',
+      route: '/groups/create',
+      done: hasGroups,
+    ),
+    _StepData(
+      number: 2,
+      icon: Icons.people_rounded,
+      color: AppColors.accent,
+      title: 'Share & get members',
+      subtitle: 'Passengers on your route will find and request to join.',
+      action: 'See matches',
+      route: '/matches',
+      done: false,
+    ),
+    _StepData(
+      number: 3,
+      icon: Icons.receipt_long_rounded,
+      color: AppColors.success,
+      title: 'Record trip costs',
+      subtitle: 'After each trip, log km or costs — the app splits it automatically.',
+      action: 'View groups',
+      route: '/groups',
+      done: false,
+    ),
+  ];
+
+  List<_StepData> _passengerSteps(bool hasGroups) => [
+    _StepData(
+      number: 1,
+      icon: Icons.search_rounded,
+      color: AppColors.primary,
+      title: 'Find a lift club',
+      subtitle: 'Search for drivers on your route and request to join.',
+      action: 'Find matches',
+      route: '/matches',
+      done: false,
+    ),
+    _StepData(
+      number: 2,
+      icon: Icons.group_add_rounded,
+      color: AppColors.accent,
+      title: 'Join a group',
+      subtitle: 'Once the driver accepts, you\'re in the lift club.',
+      action: 'Browse groups',
+      route: '/groups',
+      done: hasGroups,
+    ),
+    _StepData(
+      number: 3,
+      icon: Icons.savings_rounded,
+      color: AppColors.success,
+      title: 'Split costs & save',
+      subtitle: 'Your driver records costs — you\'ll see exactly what you owe.',
+      action: 'My groups',
+      route: '/groups',
+      done: false,
+    ),
+  ];
+}
+
+class _GettingStartedCard extends StatelessWidget {
+  final bool isDriver;
+  final List<_StepData> steps;
+  const _GettingStartedCard({required this.isDriver, required this.steps});
+
+  @override
+  Widget build(BuildContext context) {
+    final doneCount = steps.where((s) => s.done).length;
+    final primaryStep = steps.firstWhere((s) => !s.done, orElse: () => steps.last);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.15), width: 1.5),
+        boxShadow: AppShadows.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.06),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(19)),
+              border: Border(bottom: BorderSide(color: AppColors.primary.withValues(alpha: 0.1))),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    isDriver ? Icons.drive_eta_rounded : Icons.airline_seat_recline_normal_rounded,
+                    color: AppColors.primary, size: 18,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isDriver ? 'Getting started as a Driver' : 'Getting started as a Passenger',
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.textPrimary),
+                      ),
+                      Text(
+                        '$doneCount of ${steps.length} steps done',
+                        style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                // Progress dots
+                Row(
+                  children: steps.map((s) => AnimatedContainer(
+                    duration: const Duration(milliseconds: 300),
+                    width: s.done ? 20 : 7,
+                    height: 7,
+                    margin: const EdgeInsets.only(left: 3),
+                    decoration: BoxDecoration(
+                      color: s.done ? AppColors.primary : AppColors.divider,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  )).toList(),
+                ),
+              ],
+            ),
+          ),
+
+          // Steps list
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              children: steps.asMap().entries.map((e) {
+                final s = e.value;
+                final isNext = !s.done && steps.where((x) => !x.done).first == s;
+                return _StepRow(step: s, isNext: isNext);
+              }).toList(),
+            ),
+          ),
+
+          // Big CTA for next incomplete step
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
             child: GestureDetector(
-              onTap: () => context.go(n.route),
+              onTap: () { HapticFeedback.lightImpact(); context.go(primaryStep.route); },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 14),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: n.color.withValues(alpha: 0.2), width: 1.5),
-                  boxShadow: AppShadows.sm,
+                  gradient: const LinearGradient(
+                    colors: [AppColors.gradientStart, AppColors.gradientEnd],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 4))],
                 ),
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: n.color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-                      child: Icon(n.icon, color: n.color, size: 18),
+                    Icon(primaryStep.icon, color: Colors.white, size: 18),
+                    const SizedBox(width: 8),
+                    Text(
+                      primaryStep.action,
+                      style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(n.title, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.textPrimary)),
-                          Text(n.subtitle, style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary)),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: n.color.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(n.action, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: n.color)),
-                          const SizedBox(width: 4),
-                          Icon(Icons.arrow_forward_ios_rounded, size: 10, color: n.color),
-                        ],
-                      ),
-                    ),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
                   ],
                 ),
               ),
-            ).animate().fadeIn(delay: Duration(milliseconds: 80 * e.key)).slideX(begin: 0.03, end: 0),
-          );
-        }),
-        const SizedBox(height: 14),
-      ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _NudgeData {
+class _StepRow extends StatelessWidget {
+  final _StepData step;
+  final bool isNext;
+  const _StepRow({required this.step, required this.isNext});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          // Number/check circle
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: step.done ? AppColors.success : (isNext ? step.color : AppColors.surfaceVariant),
+              shape: BoxShape.circle,
+              border: step.done || isNext ? null : Border.all(color: AppColors.divider),
+            ),
+            child: Center(
+              child: step.done
+                  ? const Icon(Icons.check_rounded, color: Colors.white, size: 16)
+                  : Text(
+                      '${step.number}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: isNext ? Colors.white : AppColors.textTertiary,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  step.title,
+                  style: GoogleFonts.inter(
+                    fontWeight: step.done ? FontWeight.w500 : FontWeight.w700,
+                    fontSize: 13,
+                    color: step.done ? AppColors.textSecondary : AppColors.textPrimary,
+                    decoration: step.done ? TextDecoration.lineThrough : null,
+                    decorationColor: AppColors.textSecondary,
+                  ),
+                ),
+                if (!step.done)
+                  Text(step.subtitle, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary, height: 1.4)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StepData {
+  final int number;
   final IconData icon;
   final Color color;
   final String title;
   final String subtitle;
   final String action;
   final String route;
-  const _NudgeData({required this.icon, required this.color, required this.title, required this.subtitle, required this.action, required this.route});
+  final bool done;
+  const _StepData({required this.number, required this.icon, required this.color, required this.title, required this.subtitle, required this.action, required this.route, required this.done});
 }
 
 // ─── Activity Feed ────────────────────────────────────────────────────────────
