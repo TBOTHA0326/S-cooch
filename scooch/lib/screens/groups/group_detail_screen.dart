@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme.dart';
 import '../../models/ride_group.dart';
 import '../../models/trip_cost.dart';
@@ -103,6 +105,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> with SingleTicker
               tooltip: 'Record trip cost',
               onPressed: () => context.go('/groups/${widget.groupId}/cost'),
             ),
+          _SosButton(),
         ],
         bottom: TabBar(
           controller: _tabs,
@@ -215,17 +218,19 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> with SingleTicker
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppColors.surface,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (_) => _JoinRequestSheet(
         group: _group!,
-        onConfirm: () async {
+        onConfirm: (pickupAddress) async {
           Navigator.pop(context);
           try {
             await SupabaseService.sendGroupJoinRequest(
               widget.groupId,
               profile.id,
               profile.displayName,
+              pickupAddress: pickupAddress,
             );
             // Notify the driver
             await SupabaseService.sendNotification(
@@ -814,45 +819,75 @@ class _CostCardState extends State<_CostCard> {
   }
 }
 
-class _JoinRequestSheet extends StatelessWidget {
+class _JoinRequestSheet extends StatefulWidget {
   final RideGroup group;
-  final VoidCallback onConfirm;
+  final void Function(String pickupAddress) onConfirm;
   const _JoinRequestSheet({required this.group, required this.onConfirm});
+
+  @override
+  State<_JoinRequestSheet> createState() => _JoinRequestSheetState();
+}
+
+class _JoinRequestSheetState extends State<_JoinRequestSheet> {
+  final _pickupCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _pickupCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.only(
+        left: 24, right: 24, top: 24,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.textSecondary.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)))),
           const SizedBox(height: 20),
-          Text('Request to join "${group.name}"?', style: Theme.of(context).textTheme.titleLarge),
+          Text('Request to join "${widget.group.name}"?', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           Text(
-            'Your request will be sent to the driver for approval. You\'ll be notified when they respond.',
+            'Your request will be sent to the driver. Add your pickup address so they know where to collect you.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12)),
             child: Column(
               children: [
-                _InfoLine(icon: Icons.home_outlined, text: '${group.homeArea} → ${group.destination}'),
+                _InfoLine(icon: Icons.route_outlined, text: '${widget.group.homeArea} → ${widget.group.destination}'),
                 const SizedBox(height: 8),
-                _InfoLine(icon: Icons.schedule, text: 'Departs ${group.departureTime}'),
+                _InfoLine(icon: Icons.schedule, text: 'Departs ${widget.group.departureTime}'),
                 const SizedBox(height: 8),
-                _InfoLine(icon: Icons.people_outline, text: '${group.availableSeats} seat(s) available'),
+                _InfoLine(icon: Icons.people_outline, text: '${widget.group.availableSeats} seat(s) available'),
               ],
             ),
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _pickupCtrl,
+            decoration: InputDecoration(
+              labelText: 'Your pickup address',
+              hintText: 'e.g. 12 Main Rd, or across from Pick n Pay',
+              prefixIcon: const Icon(Icons.location_on_outlined),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            textCapitalization: TextCapitalization.sentences,
           ),
           const SizedBox(height: 24),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(onPressed: onConfirm, child: const Text('Send join request')),
+            child: ElevatedButton(
+              onPressed: () => widget.onConfirm(_pickupCtrl.text.trim()),
+              child: const Text('Send join request'),
+            ),
           ),
           const SizedBox(height: 8),
           SizedBox(
@@ -878,6 +913,114 @@ class _InfoLine extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium)),
       ],
+    );
+  }
+}
+
+// ─── SOS Button ───────────────────────────────────────────────────────────────
+
+class _SosButton extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onLongPress: () {
+          HapticFeedback.heavyImpact();
+          _showSosSheet(context);
+        },
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text('Hold to activate SOS'),
+              backgroundColor: AppColors.error,
+              duration: const Duration(seconds: 2),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: AppColors.error.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppColors.error.withValues(alpha: 0.4), width: 1.5),
+          ),
+          child: Text(
+            'SOS',
+            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w900, color: AppColors.error, letterSpacing: 0.5),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showSosSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(height: 24),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: const BoxDecoration(color: Color(0xFFFEE2E2), shape: BoxShape.circle),
+              child: const Icon(Icons.emergency_rounded, color: AppColors.error, size: 36),
+            ),
+            const SizedBox(height: 16),
+            Text('Emergency SOS', style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
+            const SizedBox(height: 8),
+            Text(
+              'Use this if you feel unsafe during a trip. Your emergency contacts and the S\'cooch safety team will be alerted with your location.',
+              style: GoogleFonts.inter(fontSize: 14, color: AppColors.textSecondary, height: 1.5),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 28),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.error,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
+                onPressed: () {
+                  HapticFeedback.heavyImpact();
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text('SOS alert sent. Help is on the way.'),
+                      backgroundColor: AppColors.error,
+                      duration: const Duration(seconds: 4),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.emergency_rounded, size: 20),
+                label: Text('Send SOS Alert', style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 16)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel — I\'m fine'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -200,12 +200,13 @@ class SupabaseService {
 
   // ── Group Join Requests (approval flow) ──────────────────────────────────
 
-  static Future<void> sendGroupJoinRequest(String groupId, String passengerId, String passengerName) async {
+  static Future<void> sendGroupJoinRequest(String groupId, String passengerId, String passengerName, {String pickupAddress = ''}) async {
     await _client.from('ride_requests').upsert({
       'group_id': groupId,
       'passenger_id': passengerId,
       'passenger_name': passengerName,
       'status': 'pending',
+      if (pickupAddress.isNotEmpty) 'pickup_address': pickupAddress,
     }, onConflict: 'group_id,passenger_id');
   }
 
@@ -582,6 +583,33 @@ class SupabaseService {
       if (!memberGroupIds.contains(id) && seen.add(id)) all.add(row);
     }
     return all.map(RideGroup.fromMap).toList();
+  }
+
+  // ── Verification Requests ─────────────────────────────────────────────────
+
+  static Future<void> submitVerificationRequest({
+    required String userId,
+    required String type, // 'id', 'employer', or 'student'
+    String? communityName,
+    String? documentUrl,
+  }) async {
+    await _client.from('verification_requests').insert({
+      'user_id': userId,
+      'type': type,
+      'status': 'pending',
+      if (communityName != null && communityName.isNotEmpty) 'community_name': communityName,
+      if (documentUrl != null) 'document_url': documentUrl,
+    });
+  }
+
+  static Future<Map<String, dynamic>?> getLatestVerificationRequest(String userId) async {
+    return await _client
+        .from('verification_requests')
+        .select()
+        .eq('user_id', userId)
+        .order('submitted_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
   }
 
   // Extracts meaningful place-name words from a location string.

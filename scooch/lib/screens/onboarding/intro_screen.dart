@@ -20,34 +20,34 @@ class _IntroScreenState extends State<IntroScreen> {
 
   static const _pages = [
     _IntroPage(
-      icon: Icons.directions_car_rounded,
+      icon: Icons.shield_rounded,
       iconBg: Color(0xFF0EA5E9),
-      badge: Icons.group_rounded,
-      title: 'Stop driving\nalone.',
-      subtitle: 'S\'cooch connects you with people who travel the same route every day. Split the cost, share the ride.',
-      highlight: 'Save up to 75% on fuel costs',
-      highlightIcon: Icons.local_gas_station_rounded,
+      badge: Icons.verified_rounded,
+      title: 'Commute with\npeople you\ntrust.',
+      subtitle: 'S\'cooch connects you with verified colleagues, students, and neighbours — not strangers. Your community, your ride.',
+      highlight: 'Verified members only',
+      highlightIcon: Icons.verified_user_rounded,
       accentColor: AppColors.primary,
     ),
     _IntroPage(
-      icon: Icons.route_rounded,
-      iconBg: Color(0xFF22C55E),
-      badge: Icons.schedule_rounded,
-      title: 'Your route.\nYour schedule.',
-      subtitle: 'No maps needed. Tell us your area and destination — we match you with commuters who fit your exact route and time.',
-      highlight: 'Route-based matching in seconds',
-      highlightIcon: Icons.flash_on_rounded,
-      accentColor: AppColors.success,
+      icon: Icons.groups_rounded,
+      iconBg: Color(0xFF6366F1),
+      badge: Icons.apartment_rounded,
+      title: 'Built for\nclosed\ncommunities.',
+      subtitle: 'Join your university, company, estate, or workplace lift club. When everyone knows each other, trust is already there.',
+      highlight: 'Universities · Companies · Estates',
+      highlightIcon: Icons.location_city_rounded,
+      accentColor: Color(0xFF6366F1),
     ),
     _IntroPage(
-      icon: Icons.receipt_long_rounded,
-      iconBg: Color(0xFFF59E0B),
-      badge: Icons.check_circle_rounded,
-      title: 'Fair costs.\nZero awkward\nsplits.',
-      subtitle: 'Drivers record fuel and toll costs. The app splits it evenly, generates a receipt, and tracks who\'s paid.',
-      highlight: 'Transparent cost sharing built in',
-      highlightIcon: Icons.verified_rounded,
-      accentColor: AppColors.warning,
+      icon: Icons.savings_rounded,
+      iconBg: Color(0xFF22C55E),
+      badge: Icons.receipt_long_rounded,
+      title: 'Cut your fuel\nbill in half.',
+      subtitle: 'Split costs fairly with everyone in your lift club. The app calculates, tracks, and reminds — no awkward conversations.',
+      highlight: 'Save up to 75% on commuting costs',
+      highlightIcon: Icons.local_gas_station_rounded,
+      accentColor: AppColors.success,
     ),
   ];
 
@@ -83,7 +83,6 @@ class _IntroScreenState extends State<IntroScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 12, 12, 0),
                 child: Row(
                   children: [
-                    // Logo wordmark
                     Text(
                       "S'cooch",
                       style: GoogleFonts.inter(
@@ -177,7 +176,7 @@ class _IntroScreenState extends State<IntroScreen> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(_current == _pages.length - 1 ? 'Get started' : 'Continue'),
+                              Text(_current == _pages.length - 1 ? 'Join your community' : 'Continue'),
                               const SizedBox(width: 8),
                               const Icon(Icons.arrow_forward_rounded, size: 18),
                             ],
@@ -253,7 +252,7 @@ class _PageContent extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Illustration — layered icon stack
+          // Illustration
           Center(
             child: Stack(
               clipBehavior: Clip.none,

@@ -16,7 +16,27 @@
       "Read(//c/Users/Tiaan Botha/.claude/plugins/cache/ui-ux-pro-max-skill/ui-ux-pro-max/2.0.1/.claude/skills/ui-ux-pro-max/**)",
       "Bash(python scripts/search.py \"carpooling social commuter mobile app South Africa trust community\" --design-system -p \"S'cooch\")",
       "Read(//c/Users/Tiaan Botha/.claude/plugins/cache/ui-ux-pro-max-skill/**)",
-      "Bash(python scripts/search.py \"carpooling social commuter mobile app community trust\" --design-system -p \"S'cooch\")"
+      "Bash(python scripts/search.py \"carpooling social commuter mobile app community trust\" --design-system -p \"S'cooch\")",
+      "Bash(del \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\\\\scooch\\\\lib\\\\screens\\\\auth\\\\register_screen.dart\")",
+      "PowerShell(Remove-Item \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\\\\scooch\\\\lib\\\\screens\\\\auth\\\\register_screen.dart\" -Confirm:$false)",
+      "Bash(Get-ChildItem -Path \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\\\\scooch\\\\lib\\\\\" -Recurse | Select-Object FullName | head -100)",
+      "Bash(xargs cat)",
+      "Bash(Get-ChildItem -Path \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\\\\scooch\\\\lib\" -Recurse -Name)",
+      "Bash(Sort-Object)",
+      "Bash(find \"c:\\\\\\\\Personal Projects\\\\\\\\Tiaan\\\\\\\\S-cooch\\\\\\\\scooch\\\\\\\\lib\" -type f -name \"*.dart\")",
+      "Bash(Get-ChildItem -Path .\\\\lib -Recurse -Name)",
+      "PowerShell(cd \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\"; Get-ChildItem -Path .\\\\lib -Recurse | Select-Object FullName | ForEach-Object { $_.FullName -replace [regex]::Escape\\(\"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\\\\\"\\), \"\" })",
+      "Bash(git -C \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\" log --oneline -15)",
+      "Bash(git -C \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\" diff --stat HEAD)",
+      "Bash(git -C \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\" status)",
+      "Bash(git -C \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\" show HEAD --stat)",
+      "Bash(git -C \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\" restore scooch/lib/screens/home/home_screen.dart scooch/lib/screens/groups/groups_screen.dart scooch/lib/screens/onboarding/role_selection_screen.dart)",
+      "Bash(git -C \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\" diff --stat HEAD scooch/lib/screens/home/home_screen.dart scooch/lib/screens/groups/groups_screen.dart scooch/lib/screens/onboarding/role_selection_screen.dart)",
+      "Bash(git -C \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\" log --oneline -8)",
+      "Bash(git -C \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\" show 4749a89:scooch/lib/screens/home/home_screen.dart)",
+      "Bash(git -C \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\" show 4749a89:scooch/lib/screens/groups/groups_screen.dart)",
+      "Bash(git -C \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\" show 4749a89:scooch/lib/screens/onboarding/role_selection_screen.dart)",
+      "PowerShell(\\(Get-Content \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\\\\scooch\\\\lib\\\\screens\\\\groups\\\\group_detail_screen.dart\"\\).Count)"
     ]
   }
 }

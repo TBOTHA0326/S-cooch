@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme.dart';
 import '../../core/constants.dart';
 import '../../core/badges.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/groups_provider.dart';
+import '../../services/supabase_service.dart';
 import '../../widgets/common/scooch_card.dart';
 import '../../widgets/common/avatar_widget.dart';
 import '../../widgets/common/role_badge.dart';
@@ -75,6 +77,11 @@ class ProfileScreen extends StatelessWidget {
               ],
             ),
           ).animate().fadeIn(duration: 400.ms),
+
+          const SizedBox(height: 16),
+
+          // Trust & community panel
+          _TrustPanel(profile: profile).animate().fadeIn(delay: 80.ms),
 
           const SizedBox(height: 20),
 
@@ -291,6 +298,368 @@ class _BadgeWall extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _TrustPanel extends StatelessWidget {
+  final dynamic profile;
+  const _TrustPanel({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    final isVerified = profile.isVerified as bool? ?? false;
+    final womenOnly = profile.womenOnly as bool? ?? false;
+    final communityName = profile.communityName as String?;
+    final communityType = profile.communityType as String?;
+
+    final communityLabel = communityType != null
+        ? (AppConstants.communityTypes.firstWhere(
+            (c) => c['type'] == communityType,
+            orElse: () => {'label': communityType},
+          )['label'] ?? communityType)
+        : null;
+
+    return ScoochCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.shield_rounded, color: AppColors.primary, size: 18),
+              const SizedBox(width: 8),
+              Text('Trust & Safety', style: Theme.of(context).textTheme.titleMedium),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // Verification status
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: isVerified ? AppColors.success.withValues(alpha: 0.1) : AppColors.textSecondary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  isVerified ? Icons.verified_rounded : Icons.verified_outlined,
+                  color: isVerified ? AppColors.success : AppColors.textSecondary,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isVerified ? 'Identity verified' : 'Not yet verified',
+                      style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13, color: isVerified ? AppColors.success : AppColors.textPrimary),
+                    ),
+                    Text(
+                      isVerified ? 'Your community members can trust you.' : 'Verify your ID to build trust with your lift club.',
+                      style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              if (!isVerified)
+                TextButton(
+                  onPressed: () => showVerificationSheet(context),
+                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
+                  child: const Text('Verify', style: TextStyle(fontSize: 12)),
+                ),
+            ],
+          ),
+
+          const Divider(height: 24),
+
+          // Community
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.location_city_rounded, color: AppColors.primary, size: 18),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      communityName?.isNotEmpty == true ? communityName! : (communityLabel ?? 'No community set'),
+                      style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.textPrimary),
+                    ),
+                    if (communityLabel != null && communityName?.isNotEmpty == true)
+                      Text(communityLabel, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          if (womenOnly) ...[
+            const Divider(height: 24),
+            Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEC4899).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.woman_rounded, color: Color(0xFFEC4899), size: 18),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Women-only trips', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13, color: const Color(0xFFEC4899))),
+                      Text('You will only match with women', style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+
+          if (!isVerified) ...[
+            const Divider(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: Builder(
+                builder: (ctx) => ElevatedButton.icon(
+                  onPressed: () => showVerificationSheet(ctx),
+                  icon: const Icon(Icons.verified_user_outlined, size: 16),
+                  label: const Text('Get verified'),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Verification Sheet ───────────────────────────────────────────────────────
+
+Future<void> showVerificationSheet(BuildContext context) async {
+  await showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.surface,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (_) => const _VerificationSheet(),
+  );
+}
+
+class _VerificationSheet extends StatefulWidget {
+  const _VerificationSheet();
+
+  @override
+  State<_VerificationSheet> createState() => _VerificationSheetState();
+}
+
+class _VerificationSheetState extends State<_VerificationSheet> {
+  String _type = 'id';
+  final _nameCtrl = TextEditingController();
+  bool _loading = false;
+  bool _done = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final auth = context.read<AuthProvider>();
+    final profile = auth.profile;
+    if (profile == null) return;
+
+    setState(() => _loading = true);
+    try {
+      await SupabaseService.submitVerificationRequest(
+        userId: profile.id,
+        type: _type,
+        communityName: _type != 'id' ? _nameCtrl.text.trim() : null,
+      );
+      if (mounted) setState(() { _loading = false; _done = true; });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to submit: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        left: 24, right: 24, top: 24,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: _done ? _DoneView(onClose: () => Navigator.pop(context)) : _FormView(
+        type: _type,
+        nameCtrl: _nameCtrl,
+        loading: _loading,
+        onTypeChanged: (t) => setState(() => _type = t),
+        onSubmit: _submit,
+        onCancel: () => Navigator.pop(context),
+      ),
+    );
+  }
+}
+
+class _DoneView extends StatelessWidget {
+  final VoidCallback onClose;
+  const _DoneView({required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 56),
+        const SizedBox(height: 16),
+        Text('Request submitted!', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(
+          'We\'ll review your verification request and update your profile within 1–2 business days.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 24),
+        SizedBox(width: double.infinity, child: ElevatedButton(onPressed: onClose, child: const Text('Done'))),
+      ],
+    );
+  }
+}
+
+class _FormView extends StatelessWidget {
+  final String type;
+  final TextEditingController nameCtrl;
+  final bool loading;
+  final void Function(String) onTypeChanged;
+  final VoidCallback onSubmit;
+  final VoidCallback onCancel;
+
+  const _FormView({
+    required this.type,
+    required this.nameCtrl,
+    required this.loading,
+    required this.onTypeChanged,
+    required this.onSubmit,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.textSecondary.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)))),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            const Icon(Icons.verified_user_rounded, color: AppColors.primary),
+            const SizedBox(width: 10),
+            Text('Get verified', style: Theme.of(context).textTheme.titleLarge),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Choose the type of verification that applies to you.',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 20),
+        Wrap(
+          spacing: 8,
+          children: [
+            _TypeChip(label: 'ID document', value: 'id', selected: type == 'id', onTap: onTypeChanged),
+            _TypeChip(label: 'Employer', value: 'employer', selected: type == 'employer', onTap: onTypeChanged),
+            _TypeChip(label: 'Student', value: 'student', selected: type == 'student', onTap: onTypeChanged),
+          ],
+        ),
+        if (type != 'id') ...[
+          const SizedBox(height: 16),
+          TextField(
+            controller: nameCtrl,
+            decoration: InputDecoration(
+              labelText: type == 'employer' ? 'Company name' : 'Institution name',
+              hintText: type == 'employer' ? 'e.g. ABC Company' : 'e.g. University of Pretoria',
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            textCapitalization: TextCapitalization.words,
+          ),
+        ],
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(12)),
+          child: Row(
+            children: [
+              const Icon(Icons.info_outline, color: AppColors.primary, size: 16),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'We review requests manually. No documents need to be uploaded — just confirm your details and we\'ll reach out if needed.',
+                  style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary, height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: loading ? null : onSubmit,
+            child: loading ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Submit verification request'),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(width: double.infinity, child: TextButton(onPressed: onCancel, child: const Text('Cancel'))),
+      ],
+    );
+  }
+}
+
+class _TypeChip extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool selected;
+  final void Function(String) onTap;
+  const _TypeChip({required this.label, required this.value, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => onTap(value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : AppColors.surfaceVariant,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? AppColors.primary : AppColors.divider),
+        ),
+        child: Text(label, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: selected ? Colors.white : AppColors.textPrimary)),
       ),
     );
   }

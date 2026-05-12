@@ -61,7 +61,7 @@ class _PlacesAutocompleteFieldState extends State<PlacesAutocompleteField> {
       _removeOverlay();
       return;
     }
-    _debounce = Timer(const Duration(milliseconds: 350), () => _fetchSuggestions(value));
+    _debounce = Timer(const Duration(milliseconds: 500), () => _fetchSuggestions(value));
   }
 
   Future<void> _fetchSuggestions(String input) async {

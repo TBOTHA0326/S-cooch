@@ -9,6 +9,7 @@ import '../../core/constants.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/groups_provider.dart';
 import '../../services/supabase_service.dart';
+import '../../screens/profile/profile_screen.dart' show showVerificationSheet;
 import '../../widgets/common/scooch_card.dart';
 import '../../widgets/common/avatar_widget.dart';
 import '../../widgets/common/section_header.dart';
@@ -140,14 +141,13 @@ class _HomeScreenState extends State<HomeScreen> {
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
                   _OnboardingNudges(profile: profile),
+                  _CommunityBanner(profile: profile),
                   _NearbyPassengersBanner(profile: profile),
                   _MoodCard(currentMood: profile.currentMood),
                   const SizedBox(height: 16),
                   _StreakCard(totalRides: profile.totalRides),
                   const SizedBox(height: 16),
                   _FuelMilestoneBanner(fuelSavedLitres: profile.fuelSavedLitres),
-                  const SizedBox(height: 8),
-                  _StatsRow(profile: profile),
                   const SizedBox(height: 28),
                   SectionHeader(
                     title: 'Quick actions',
@@ -158,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _QuickActions(isDriver: profile.isDriver),
                   const SizedBox(height: 28),
                   SectionHeader(
-                    title: 'My groups',
+                    title: 'My lift clubs',
                     action: 'See all',
                     onAction: () => context.go('/groups'),
                   ),
@@ -207,8 +207,8 @@ class _BottomNav extends StatelessWidget {
         onDestinationSelected: onTap,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.people_outline_rounded), selectedIcon: Icon(Icons.people_rounded), label: 'Matches'),
-          NavigationDestination(icon: Icon(Icons.directions_car_outlined), selectedIcon: Icon(Icons.directions_car_rounded), label: 'Groups'),
+          NavigationDestination(icon: Icon(Icons.people_outline_rounded), selectedIcon: Icon(Icons.people_rounded), label: 'Find Rides'),
+          NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups_rounded), label: 'Lift Clubs'),
           NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Profile'),
         ],
       ),
@@ -273,6 +273,10 @@ class _HeroHeader extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             _RolePill(role: profile.role as String),
+                            if (profile.isVerified as bool) ...[
+                              const SizedBox(width: 6),
+                              const _VerifiedBadge(),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 2),
@@ -288,6 +292,19 @@ class _HeroHeader extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
+                        if ((profile.communityName as String?)?.isNotEmpty == true) ...[
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              const Icon(Icons.location_city_rounded, size: 11, color: Color(0xFF7DD3FC)),
+                              const SizedBox(width: 4),
+                              Text(
+                                profile.communityName as String,
+                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: const Color(0xFF7DD3FC)),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -476,6 +493,131 @@ class _HeroStatDivider extends StatelessWidget {
   }
 }
 
+// ─── Verified Badge ───────────────────────────────────────────────────────────
+
+class _VerifiedBadge extends StatelessWidget {
+  const _VerifiedBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFF22C55E).withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF22C55E).withValues(alpha: 0.5), width: 1),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.verified_rounded, size: 10, color: Color(0xFF4ADE80)),
+          SizedBox(width: 3),
+          Text('Verified', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Color(0xFF4ADE80))),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Community Banner ─────────────────────────────────────────────────────────
+
+class _CommunityBanner extends StatelessWidget {
+  final dynamic profile;
+  const _CommunityBanner({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    final communityName = profile.communityName as String?;
+    final isVerified = profile.isVerified as bool? ?? false;
+
+    if (isVerified && communityName != null && communityName.isNotEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    if (isVerified) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColors.success.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.success.withValues(alpha: 0.2), width: 1),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.verified_rounded, color: AppColors.success, size: 18),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Your account is verified. People can trust you.',
+                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.success),
+                ),
+              ),
+            ],
+          ),
+        ).animate().fadeIn(delay: 80.ms),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: GestureDetector(
+        onTap: () => showVerificationSheet(context),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF1E3A5F), Color(0xFF0F172A)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.3), width: 1),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.shield_outlined, color: AppColors.primary, size: 18),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Verify your identity',
+                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                    Text(
+                      'Verified members get more ride requests and higher trust ratings.',
+                      style: GoogleFonts.inter(fontSize: 11, color: AppColors.textOnDarkSecondary, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text('Get verified', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
+              ),
+            ],
+          ),
+        ),
+      ).animate().fadeIn(delay: 80.ms).slideY(begin: 0.04, end: 0),
+    );
+  }
+}
+
 // ─── Mood Card ────────────────────────────────────────────────────────────────
 
 class _MoodCard extends StatelessWidget {
@@ -487,138 +629,56 @@ class _MoodCard extends StatelessWidget {
     final auth = context.read<AuthProvider>();
 
     return ScoochCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.mood_rounded, color: AppColors.primary, size: 18),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Scooch Mood', style: Theme.of(context).textTheme.titleMedium),
-                    if (currentMood != null)
-                      Text(currentMood!, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.primary, fontWeight: FontWeight.w500)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 38,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: AppConstants.saMoods.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, i) {
-                final mood = AppConstants.saMoods[i];
-                final selected = mood == currentMood;
-                return GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    auth.updateMood(mood);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: selected ? AppColors.primary : AppColors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: selected ? AppColors.primary : AppColors.divider,
-                        width: selected ? 0 : 1,
+          const Icon(Icons.mood_rounded, color: AppColors.primary, size: 16),
+          const SizedBox(width: 8),
+          Text('Mood', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: SizedBox(
+              height: 32,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: AppConstants.saMoods.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (_, i) {
+                  final mood = AppConstants.saMoods[i];
+                  final selected = mood == currentMood;
+                  return GestureDetector(
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      auth.updateMood(mood);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: selected ? AppColors.primary : AppColors.surfaceVariant,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: selected ? AppColors.primary : AppColors.divider,
+                          width: selected ? 0 : 1,
+                        ),
                       ),
-                      boxShadow: selected ? [BoxShadow(color: AppColors.primary.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 3))] : null,
-                    ),
-                    child: Text(
-                      mood,
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: selected ? Colors.white : AppColors.textSecondary,
+                      child: Text(
+                        mood,
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: selected ? Colors.white : AppColors.textSecondary,
+                        ),
                       ),
                     ),
-                  ).animate(target: selected ? 1 : 0).scale(begin: const Offset(1, 1), end: const Offset(1.05, 1.05), duration: 150.ms),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ],
       ),
     ).animate().fadeIn(delay: 100.ms);
-  }
-}
-
-// ─── Stats Row ────────────────────────────────────────────────────────────────
-
-class _StatsRow extends StatelessWidget {
-  final dynamic profile;
-  const _StatsRow({required this.profile});
-
-  @override
-  Widget build(BuildContext context) {
-    final co2Saved = (profile.fuelSavedLitres as double) * AppConstants.co2GramsPerLitre / 1000;
-
-    return Row(
-      children: [
-        Expanded(child: _StatCard(label: 'Total rides', value: '${profile.totalRides}', icon: Icons.directions_car_rounded, color: AppColors.primary, bg: AppColors.primaryLight)),
-        const SizedBox(width: 12),
-        Expanded(child: _StatCard(label: 'Fuel saved', value: '${(profile.fuelSavedLitres as double).toStringAsFixed(1)}L', icon: Icons.local_gas_station_rounded, color: AppColors.accentDark, bg: AppColors.accentLight)),
-        const SizedBox(width: 12),
-        Expanded(child: _StatCard(label: 'CO₂ saved', value: '${co2Saved.toStringAsFixed(1)}kg', icon: Icons.eco_rounded, color: AppColors.success, bg: AppColors.successLight)),
-      ],
-    ).animate().fadeIn(delay: 150.ms);
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-  final Color bg;
-
-  const _StatCard({required this.label, required this.value, required this.icon, required this.color, required this.bg});
-
-  @override
-  Widget build(BuildContext context) {
-    return ScoochCard(
-      padding: const EdgeInsets.all(14),
-      color: AppColors.surface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, color: color, size: 18),
-          ),
-          const SizedBox(height: 10),
-          AnimatedCounter(
-            value: double.tryParse(value.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0,
-            formatter: (v) {
-              if (value.endsWith('L')) return '${v.toStringAsFixed(1)}L';
-              if (value.endsWith('kg')) return '${v.toStringAsFixed(1)}kg';
-              return v.toInt().toString();
-            },
-            style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary, letterSpacing: -0.5),
-          ),
-          const SizedBox(height: 2),
-          Text(label, style: Theme.of(context).textTheme.labelSmall),
-        ],
-      ),
-    );
   }
 }
 
@@ -632,17 +692,17 @@ class _QuickActions extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Expanded(child: _ActionTile(label: 'Find matches', icon: Icons.search_rounded, color: AppColors.primary, bg: AppColors.primaryLight, onTap: () => context.go('/matches'))),
+        Expanded(child: _ActionTile(label: 'Find rides', icon: Icons.search_rounded, color: AppColors.primary, bg: AppColors.primaryLight, onTap: () => context.go('/matches'))),
         const SizedBox(width: 12),
         if (isDriver)
           Expanded(child: _ActionTile(label: 'My trips', icon: Icons.route_rounded, color: AppColors.accentDark, bg: AppColors.accentLight, onTap: () => context.go('/driver/trips')))
         else
-          Expanded(child: _ActionTile(label: 'My requests', icon: Icons.inbox_rounded, color: AppColors.accentDark, bg: AppColors.accentLight, onTap: () => context.go('/passenger/my-requests'))),
+          Expanded(child: _ActionTile(label: 'Requests', icon: Icons.inbox_rounded, color: AppColors.accentDark, bg: AppColors.accentLight, onTap: () => context.go('/passenger/my-requests'))),
         const SizedBox(width: 12),
         if (isDriver)
           Expanded(child: _ActionTile(label: 'Earnings', icon: Icons.bar_chart_rounded, color: AppColors.info, bg: AppColors.infoLight, onTap: () => context.go('/driver/earnings')))
         else
-          Expanded(child: _ActionTile(label: 'Lift clubs', icon: Icons.group_rounded, color: AppColors.info, bg: AppColors.infoLight, onTap: () => context.go('/groups'))),
+          Expanded(child: _ActionTile(label: 'Lift clubs', icon: Icons.groups_rounded, color: AppColors.info, bg: AppColors.infoLight, onTap: () => context.go('/groups'))),
       ],
     ).animate().fadeIn(delay: 200.ms);
   }
@@ -924,7 +984,7 @@ class _OnboardingNudges extends StatelessWidget {
       subtitle: 'Search for drivers on your route and request to join.',
       action: 'Find matches',
       route: '/matches',
-      done: false,
+      done: hasGroups,
     ),
     _StepData(
       number: 2,
@@ -1083,7 +1143,10 @@ class _StepRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
+      child: GestureDetector(
+        onTap: () { HapticFeedback.selectionClick(); context.go(step.route); },
+        behavior: HitTestBehavior.opaque,
+        child: Row(
         children: [
           // Number/check circle
           AnimatedContainer(
@@ -1128,7 +1191,10 @@ class _StepRow extends StatelessWidget {
               ],
             ),
           ),
+          if (!step.done)
+            const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textTertiary),
         ],
+      ),
       ),
     );
   }

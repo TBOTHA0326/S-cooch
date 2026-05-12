@@ -19,55 +19,36 @@ class PlaceSuggestion {
 class GoogleMapsService {
   static const String _baseUrl = 'https://maps.googleapis.com/maps/api';
 
-  // Uses Nominatim (OpenStreetMap) — free, no API key, SA-restricted
   static Future<List<PlaceSuggestion>> getPlaceSuggestions(String input) async {
     if (input.trim().length < 2) return [];
+    if (AppConstants.googleMapsApiKey == 'YOUR_GOOGLE_MAPS_API_KEY_HERE') return [];
 
     final url = Uri.parse(
-      'https://nominatim.openstreetmap.org/search'
-      '?q=${Uri.encodeComponent(input)}'
-      '&countrycodes=za'
-      '&format=json'
-      '&addressdetails=1'
-      '&limit=6',
+      '$_baseUrl/place/autocomplete/json'
+      '?input=${Uri.encodeComponent(input)}'
+      '&components=country:za'
+      '&language=en'
+      '&key=${AppConstants.googleMapsApiKey}',
     );
 
     try {
-      final response = await http.get(url, headers: {
-        'User-Agent': 'Scooch-LiftClub-App/1.0',
-      }).timeout(const Duration(seconds: 6));
-
+      final response = await http.get(url).timeout(const Duration(seconds: 6));
       if (response.statusCode != 200) return [];
-      final data = jsonDecode(response.body) as List;
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (data['status'] != 'OK' && data['status'] != 'ZERO_RESULTS') return [];
 
-      return data.map((p) {
-        final addr = p['address'] as Map<String, dynamic>? ?? {};
-        final suburb = addr['suburb'] as String?
-            ?? addr['neighbourhood'] as String?
-            ?? addr['town'] as String?
-            ?? addr['city_district'] as String?
-            ?? addr['village'] as String?
-            ?? '';
-        final city = addr['city'] as String?
-            ?? addr['county'] as String?
-            ?? addr['state'] as String?
-            ?? '';
-        final mainText = suburb.isNotEmpty ? suburb : (p['display_name'] as String).split(',').first.trim();
-        final secondary = [if (city.isNotEmpty) city, if (addr['state'] != null) addr['state'] as String].join(', ');
-
+      final predictions = data['predictions'] as List? ?? [];
+      return predictions.map((p) {
+        final structured = p['structured_formatting'] as Map<String, dynamic>? ?? {};
+        final mainText = structured['main_text'] as String? ?? p['description'] as String;
+        final secondaryText = structured['secondary_text'] as String? ?? '';
         return PlaceSuggestion(
-          placeId: p['place_id'].toString(),
+          placeId: p['place_id'] as String,
           mainText: mainText,
-          secondaryText: secondary,
-          fullText: p['display_name'] as String,
+          secondaryText: secondaryText,
+          fullText: p['description'] as String,
         );
-      }).fold<List<PlaceSuggestion>>([], (list, s) {
-        // Deduplicate by mainText
-        if (!list.any((e) => e.mainText.toLowerCase() == s.mainText.toLowerCase())) {
-          list.add(s);
-        }
-        return list;
-      });
+      }).toList();
     } catch (_) {
       return [];
     }

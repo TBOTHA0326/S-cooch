@@ -17,8 +17,15 @@ class UserProfile {
   final double fuelSavedLitres;
   final bool onboardingComplete;
   final DateTime createdAt;
-  final double? fuelConsumption;      // L/100km
-  final double? fuelPricePerLitre;    // R per litre
+  final double? fuelConsumption;
+  final double? fuelPricePerLitre;
+  // Community & trust fields
+  final String? communityType;    // 'university', 'company', 'estate', etc.
+  final String? communityName;    // e.g. 'VUT', 'Sasol', 'Clearwater Estate'
+  final bool isVerified;          // ID/employer verified
+  final bool womenOnly;           // women-only trips preference
+  final String? idVerifiedAt;
+  final String? employerVerifiedAt;
 
   const UserProfile({
     required this.id,
@@ -41,6 +48,12 @@ class UserProfile {
     required this.createdAt,
     this.fuelConsumption,
     this.fuelPricePerLitre,
+    this.communityType,
+    this.communityName,
+    this.isVerified = false,
+    this.womenOnly = false,
+    this.idVerifiedAt,
+    this.employerVerifiedAt,
   });
 
   bool get isDriver => role == 'Driver' || role == 'Both';
@@ -68,6 +81,12 @@ class UserProfile {
       createdAt: DateTime.parse(map['created_at'] as String),
       fuelConsumption: (map['fuel_consumption'] as num?)?.toDouble(),
       fuelPricePerLitre: (map['fuel_price_per_litre'] as num?)?.toDouble(),
+      communityType: map['community_type'] as String?,
+      communityName: map['community_name'] as String?,
+      isVerified: map['is_verified'] as bool? ?? false,
+      womenOnly: map['women_only'] as bool? ?? false,
+      idVerifiedAt: map['id_verified_at'] as String?,
+      employerVerifiedAt: map['employer_verified_at'] as String?,
     );
   }
 
@@ -92,6 +111,12 @@ class UserProfile {
       'onboarding_complete': onboardingComplete,
       'fuel_consumption': fuelConsumption,
       'fuel_price_per_litre': fuelPricePerLitre,
+      'community_type': communityType,
+      'community_name': communityName,
+      'is_verified': isVerified,
+      'women_only': womenOnly,
+      'id_verified_at': idVerifiedAt,
+      'employer_verified_at': employerVerifiedAt,
     };
   }
 
@@ -113,6 +138,12 @@ class UserProfile {
     bool? onboardingComplete,
     double? fuelConsumption,
     double? fuelPricePerLitre,
+    String? communityType,
+    String? communityName,
+    bool? isVerified,
+    bool? womenOnly,
+    String? idVerifiedAt,
+    String? employerVerifiedAt,
   }) {
     return UserProfile(
       id: id,
@@ -135,6 +166,12 @@ class UserProfile {
       createdAt: createdAt,
       fuelConsumption: fuelConsumption ?? this.fuelConsumption,
       fuelPricePerLitre: fuelPricePerLitre ?? this.fuelPricePerLitre,
+      communityType: communityType ?? this.communityType,
+      communityName: communityName ?? this.communityName,
+      isVerified: isVerified ?? this.isVerified,
+      womenOnly: womenOnly ?? this.womenOnly,
+      idVerifiedAt: idVerifiedAt ?? this.idVerifiedAt,
+      employerVerifiedAt: employerVerifiedAt ?? this.employerVerifiedAt,
     );
   }
 }

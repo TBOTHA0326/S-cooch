@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme.dart';
 import '../../core/constants.dart';
 import '../../models/user_profile.dart';
@@ -25,11 +27,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final _destinationCtrl = TextEditingController();
   final _vehicleMakeCtrl = TextEditingController();
   final _vehicleModelCtrl = TextEditingController();
+  final _communityNameCtrl = TextEditingController();
 
   String _role = 'Passenger';
   TimeOfDay _departure = const TimeOfDay(hour: 7, minute: 0);
   TimeOfDay _returnTime = const TimeOfDay(hour: 17, minute: 0);
   int _vehicleSeats = 3;
+  String? _communityType;
+  bool _womenOnly = false;
 
   @override
   void dispose() {
@@ -39,6 +44,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     _destinationCtrl.dispose();
     _vehicleMakeCtrl.dispose();
     _vehicleModelCtrl.dispose();
+    _communityNameCtrl.dispose();
     super.dispose();
   }
 
@@ -74,6 +80,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       vehicleMake: _role != 'Passenger' ? _vehicleMakeCtrl.text.trim() : null,
       vehicleModel: _role != 'Passenger' ? _vehicleModelCtrl.text.trim() : null,
       vehicleSeats: _role != 'Passenger' ? _vehicleSeats : null,
+      communityType: _communityType,
+      communityName: _communityNameCtrl.text.trim().isNotEmpty ? _communityNameCtrl.text.trim() : null,
+      womenOnly: _womenOnly,
       createdAt: DateTime.now(),
     );
 
@@ -196,6 +205,98 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }
 
   Widget _buildStep2() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Your community', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text('S\'cooch works best within closed communities. Tell us about yours.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5)),
+        const SizedBox(height: 24),
+        Text('Community type', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: AppConstants.communityTypes.map((c) {
+            final type = c['type']!;
+            final label = c['label']!;
+            final selected = _communityType == type;
+            return GestureDetector(
+              onTap: () { HapticFeedback.selectionClick(); setState(() => _communityType = type); },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.primary : AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: selected ? AppColors.primary : AppColors.divider, width: selected ? 2 : 1),
+                  boxShadow: selected ? AppShadows.sm : null,
+                ),
+                child: Text(
+                  label,
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 24),
+        TextFormField(
+          controller: _communityNameCtrl,
+          decoration: const InputDecoration(
+            labelText: 'Community name (optional)',
+            hintText: 'e.g. VUT, Sasol, Clearwater Estate',
+            prefixIcon: Icon(Icons.location_city_outlined),
+          ),
+        ),
+        const SizedBox(height: 24),
+        // Women-only preference
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _womenOnly ? const Color(0xFFEC4899) : AppColors.divider, width: _womenOnly ? 1.5 : 1),
+          ),
+          child: SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            title: Text('Women-only trips', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14)),
+            subtitle: Text('Only match with women drivers/passengers', style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary)),
+            secondary: Icon(Icons.woman_rounded, color: _womenOnly ? const Color(0xFFEC4899) : AppColors.textSecondary),
+            value: _womenOnly,
+            activeColor: const Color(0xFFEC4899),
+            onChanged: (v) => setState(() => _womenOnly = v),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.primaryLight,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.15)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.shield_outlined, color: AppColors.primary, size: 16),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'You can verify your ID and employer after signing up. Verified accounts get more ride requests.',
+                  style: GoogleFonts.inter(fontSize: 12, color: AppColors.primary),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep3() {
     final isDriver = _role != 'Passenger';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,7 +304,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         Text(isDriver ? 'Your vehicle' : 'Almost done!', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         Text(
-          isDriver ? 'Tell passengers about your car.' : 'You\'re all set as a passenger.',
+          isDriver ? 'Tell passengers about your car.' : 'You\'re all set. Time to find your lift club!',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
         const SizedBox(height: 32),
@@ -265,7 +366,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     children: [
                       Text('Ready to scooch!', style: Theme.of(context).textTheme.titleMedium),
                       const SizedBox(height: 4),
-                      Text('We\'ll match you with drivers on your route.', style: Theme.of(context).textTheme.bodyMedium),
+                      Text('We\'ll match you with verified drivers on your route.', style: Theme.of(context).textTheme.bodyMedium),
                     ],
                   ),
                 ),
@@ -280,7 +381,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final steps = [_buildStep0, _buildStep1, _buildStep2];
+    final steps = [_buildStep0, _buildStep1, _buildStep2, _buildStep3];
     final isLast = _step == steps.length - 1;
 
     return Scaffold(
@@ -330,7 +431,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                                 : () => setState(() => _step++),
                         child: auth.loading
                             ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                            : Text(isLast ? 'Let\'s go!' : 'Continue'),
+                            : Text(isLast ? 'Join the community!' : 'Continue'),
                       ),
                     ),
                   ],

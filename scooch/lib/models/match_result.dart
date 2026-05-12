@@ -9,6 +9,9 @@ class MatchResult {
   final String? avatarUrl;
   final String? currentMood;
   final int matchScore;
+  final bool isVerified;
+  final bool womenOnly;
+  final String? communityName;
 
   const MatchResult({
     required this.userId,
@@ -21,6 +24,9 @@ class MatchResult {
     this.avatarUrl,
     this.currentMood,
     required this.matchScore,
+    this.isVerified = false,
+    this.womenOnly = false,
+    this.communityName,
   });
 
   factory MatchResult.fromMap(Map<String, dynamic> map, {int score = 0}) {
@@ -35,6 +41,9 @@ class MatchResult {
       avatarUrl: map['avatar_url'] as String?,
       currentMood: map['current_mood'] as String?,
       matchScore: score,
+      isVerified: map['is_verified'] as bool? ?? false,
+      womenOnly: map['women_only'] as bool? ?? false,
+      communityName: map['community_name'] as String?,
     );
   }
 }
