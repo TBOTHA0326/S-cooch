@@ -76,6 +76,7 @@ class GroupsProvider extends ChangeNotifier {
               ? 'You\'ve been added to the lift club. Check your groups.'
               : 'The driver couldn\'t accommodate your request. Try another group.',
           type: accepted ? 'success' : 'info',
+          link: '/groups',
         );
       }
 

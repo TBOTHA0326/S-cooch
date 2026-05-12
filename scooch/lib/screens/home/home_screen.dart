@@ -80,22 +80,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final profile = context.read<AuthProvider>().profile;
     if (profile == null) return;
     try {
-      final items = await SupabaseService.getUnreadNotifications(profile.id);
-      if (mounted) setState(() => _unreadCount = items.length);
+      final items = await SupabaseService.getRecentNotifications(profile.id);
+      if (mounted) setState(() => _unreadCount = items.where((n) => n['read'] != true).length);
     } catch (_) {}
   }
 
   Future<void> _showNotifications() async {
     final profile = context.read<AuthProvider>().profile;
     if (profile == null) return;
-    final items = await SupabaseService.getUnreadNotifications(profile.id);
+    final items = await SupabaseService.getRecentNotifications(profile.id);
     if (!mounted) return;
-    if (items.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('You\'re all caught up!')),
-      );
-      return;
-    }
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surface,
@@ -103,11 +97,14 @@ class _HomeScreenState extends State<HomeScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      builder: (_) => _NotificationsSheet(notifications: items),
-    ).then((_) async {
-      await SupabaseService.markAllNotificationsRead(profile.id);
-      if (mounted) setState(() => _unreadCount = 0);
-    });
+      builder: (_) => _NotificationsSheet(
+        notifications: items,
+        onRead: (id) async {
+          await SupabaseService.markNotificationRead(id);
+          if (mounted) setState(() => _unreadCount = (_unreadCount - 1).clamp(0, 999));
+        },
+      ),
+    );
   }
 
   void _onNavTap(int index) {
@@ -1132,29 +1129,63 @@ class _NearbyPassengersBannerState extends State<_NearbyPassengersBanner> {
 
 // ─── Notifications Sheet ──────────────────────────────────────────────────────
 
-class _NotificationsSheet extends StatelessWidget {
+class _NotificationsSheet extends StatefulWidget {
   final List<Map<String, dynamic>> notifications;
-  const _NotificationsSheet({required this.notifications});
+  final Future<void> Function(String id) onRead;
+
+  const _NotificationsSheet({required this.notifications, required this.onRead});
+
+  @override
+  State<_NotificationsSheet> createState() => _NotificationsSheetState();
+}
+
+class _NotificationsSheetState extends State<_NotificationsSheet> {
+  late final List<Map<String, dynamic>> _items;
+
+  @override
+  void initState() {
+    super.initState();
+    _items = List.from(widget.notifications);
+  }
 
   Color _color(String type) => switch (type) {
     'success' => AppColors.success,
     'warning' => AppColors.warning,
-    'error' => AppColors.error,
-    _ => AppColors.primary,
+    'error'   => AppColors.error,
+    _         => AppColors.primary,
   };
 
   IconData _icon(String type) => switch (type) {
     'success' => Icons.check_circle_rounded,
     'warning' => Icons.warning_rounded,
-    'error' => Icons.error_rounded,
-    _ => Icons.notifications_rounded,
+    'error'   => Icons.error_rounded,
+    _         => Icons.notifications_rounded,
   };
+
+  Future<void> _tap(Map<String, dynamic> n, int index) async {
+    HapticFeedback.selectionClick();
+    final isRead = n['read'] == true;
+    final link = n['link'] as String?;
+
+    if (!isRead) {
+      final id = n['id']?.toString();
+      if (id != null) {
+        setState(() => _items[index] = {..._items[index], 'read': true});
+        await widget.onRead(id);
+      }
+    }
+
+    if (link != null && mounted) {
+      Navigator.of(context).pop();
+      context.go(link);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.5,
+      initialChildSize: 0.55,
       maxChildSize: 0.9,
       builder: (_, sc) => SingleChildScrollView(
         controller: sc,
@@ -1171,39 +1202,129 @@ class _NotificationsSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            Text('Notifications', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 16),
-            ...notifications.map((n) {
-              final type = n['type'] as String? ?? 'info';
-              final color = _color(type);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: ScoochCard(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
+              children: [
+                Text('Notifications', style: Theme.of(context).textTheme.headlineSmall),
+                const Spacer(),
+                if (_items.any((n) => n['read'] != true))
+                  TextButton(
+                    onPressed: () async {
+                      final profile = context.read<AuthProvider>().profile;
+                      if (profile == null) return;
+                      await SupabaseService.markAllNotificationsRead(profile.id);
+                      setState(() {
+                        for (var i = 0; i < _items.length; i++) {
+                          _items[i] = {..._items[i], 'read': true};
+                        }
+                      });
+                    },
+                    child: const Text('Mark all read'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (_items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: Column(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-                        child: Icon(_icon(type), color: color, size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(n['title'] as String, style: Theme.of(context).textTheme.titleSmall),
-                            const SizedBox(height: 3),
-                            Text(n['body'] as String, style: Theme.of(context).textTheme.bodySmall),
-                          ],
-                        ),
-                      ),
+                      const Icon(Icons.notifications_none_rounded, size: 48, color: AppColors.textSecondary),
+                      const SizedBox(height: 12),
+                      Text('You\'re all caught up!', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary)),
                     ],
                   ),
                 ),
-              );
-            }),
+              )
+            else
+              ..._items.asMap().entries.map((entry) {
+                final i = entry.key;
+                final n = entry.value;
+                final type = n['type'] as String? ?? 'info';
+                final color = _color(type);
+                final isRead = n['read'] == true;
+                final hasLink = (n['link'] as String?) != null;
+
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: GestureDetector(
+                    onTap: () => _tap(n, i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      decoration: BoxDecoration(
+                        color: isRead ? AppColors.surface : color.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isRead ? AppColors.divider : color.withValues(alpha: 0.25),
+                          width: isRead ? 1 : 1.5,
+                        ),
+                      ),
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: isRead ? 0.07 : 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(_icon(type), color: color.withValues(alpha: isRead ? 0.6 : 1.0), size: 20),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        n['title'] as String? ?? '',
+                                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                          color: isRead ? AppColors.textSecondary : AppColors.textPrimary,
+                                          fontWeight: isRead ? FontWeight.w500 : FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    if (!isRead)
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        margin: const EdgeInsets.only(left: 8, top: 4),
+                                        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  n['body'] as String? ?? '',
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: isRead ? AppColors.textTertiary : AppColors.textSecondary,
+                                  ),
+                                ),
+                                if (hasLink) ...[
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    children: [
+                                      Icon(Icons.arrow_forward_rounded, size: 12, color: color.withValues(alpha: isRead ? 0.4 : 0.8)),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Tap to view',
+                                        style: TextStyle(fontSize: 11, color: color.withValues(alpha: isRead ? 0.4 : 0.8), fontWeight: FontWeight.w600),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
           ],
         ),
       ),

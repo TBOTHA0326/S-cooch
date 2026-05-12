@@ -206,6 +206,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> with SingleTicker
               title: 'New join request',
               body: '${profile.displayName} wants to join "${_group!.name}"',
               type: 'info',
+              link: '/groups/${widget.groupId}',
             );
             if (mounted) {
               setState(() => _myRequestStatus = 'pending');

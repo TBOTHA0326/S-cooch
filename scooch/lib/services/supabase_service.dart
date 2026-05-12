@@ -365,22 +365,27 @@ class SupabaseService {
 
   // ── Notifications ─────────────────────────────────────────────────────────
 
-  static Future<void> sendNotification(String userId, {required String title, required String body, String type = 'info'}) async {
+  static Future<void> sendNotification(String userId, {required String title, required String body, String type = 'info', String? link}) async {
     await _client.from('notifications').insert({
       'user_id': userId,
       'title': title,
       'body': body,
       'type': type,
+      if (link != null) 'link': link,
     });
   }
 
-  static Future<List<Map<String, dynamic>>> getUnreadNotifications(String userId) async {
+  static Future<List<Map<String, dynamic>>> getRecentNotifications(String userId) async {
     return await _client
         .from('notifications')
         .select()
         .eq('user_id', userId)
-        .eq('read', false)
-        .order('created_at', ascending: false);
+        .order('created_at', ascending: false)
+        .limit(30);
+  }
+
+  static Future<void> markNotificationRead(String notifId) async {
+    await _client.from('notifications').update({'read': true}).eq('id', notifId);
   }
 
   static Future<void> markAllNotificationsRead(String userId) async {

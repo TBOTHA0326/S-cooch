@@ -461,6 +461,7 @@ class _LiftRequestsTabState extends State<_LiftRequestsTab> {
       title: 'Driver interested in your route!',
       body: '${widget.profile?.displayName ?? 'A driver'} wants to offer you a lift from ${post.homeArea} to ${post.destination}.',
       type: 'success',
+      link: '/groups',
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

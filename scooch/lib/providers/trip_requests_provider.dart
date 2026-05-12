@@ -83,6 +83,7 @@ class TripRequestsProvider extends ChangeNotifier {
         title: 'Ride request accepted! 🎉',
         body: 'Your pickup request has been approved. You\'re in the lift club!',
         type: 'success',
+        link: '/passenger/my-requests',
       );
       _pendingRequests.removeWhere((r) => r.id == requestId);
       notifyListeners();
@@ -102,6 +103,7 @@ class TripRequestsProvider extends ChangeNotifier {
         title: 'Ride request declined',
         body: 'Unfortunately the driver couldn\'t accommodate your pickup. Try another trip.',
         type: 'warning',
+        link: '/matches',
       );
       _pendingRequests.removeWhere((r) => r.id == requestId);
       notifyListeners();
