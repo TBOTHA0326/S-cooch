@@ -1231,9 +1231,21 @@ class _ActivityFeedState extends State<_ActivityFeed> {
         final item = e.value;
         final type = item['type'] as String? ?? 'info';
         final color = _color(type);
+        final link = item['link'] as String?;
+        final title = (item['title'] as String? ?? '').toLowerCase();
+        String? dest = link;
+        if (dest == null || dest.isEmpty) {
+          if (title.contains('join') || title.contains('group') || title.contains('lift club')) {
+            dest = '/groups';
+          } else if (title.contains('trip') || title.contains('ride') || title.contains('request')) {
+            dest = '/passenger/my-requests';
+          }
+        }
+
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: ScoochCard(
+            onTap: dest != null ? () { HapticFeedback.selectionClick(); context.go(dest!); } : null,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             child: Row(
               children: [
@@ -1254,7 +1266,16 @@ class _ActivityFeedState extends State<_ActivityFeed> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(_timeAgo(item['created_at'] as String? ?? ''), style: Theme.of(context).textTheme.labelSmall),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(_timeAgo(item['created_at'] as String? ?? ''), style: Theme.of(context).textTheme.labelSmall),
+                    if (dest != null) ...[
+                      const SizedBox(height: 2),
+                      const Icon(Icons.arrow_forward_ios_rounded, size: 10, color: AppColors.textTertiary),
+                    ],
+                  ],
+                ),
               ],
             ),
           ).animate().fadeIn(delay: Duration(milliseconds: 60 * e.key)),
@@ -1407,9 +1428,24 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
       }
     }
 
-    if (link != null && mounted) {
-      Navigator.of(context).pop();
-      context.go(link);
+    if (!mounted) return;
+    // Always close the sheet on tap, navigate if there's a link
+    if (link != null && link.isNotEmpty) {
+      Navigator.of(context, rootNavigator: true).pop();
+      GoRouter.of(context).go(link);
+    } else {
+      // Fallback: guess a sensible destination from notification type/content
+      final title = (n['title'] as String? ?? '').toLowerCase();
+      String? dest;
+      if (title.contains('join') || title.contains('group') || title.contains('lift club')) {
+        dest = '/groups';
+      } else if (title.contains('trip') || title.contains('ride') || title.contains('request')) {
+        dest = '/passenger/my-requests';
+      }
+      if (dest != null) {
+        Navigator.of(context, rootNavigator: true).pop();
+        GoRouter.of(context).go(dest);
+      }
     }
   }
 

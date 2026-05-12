@@ -235,6 +235,16 @@ class SupabaseService {
     return List<Map<String, dynamic>>.from(rows);
   }
 
+  static Future<List<Map<String, dynamic>>> getPendingGroupRequestsForGroup(String groupId) async {
+    final rows = await _client
+        .from('ride_requests')
+        .select('*, profiles!passenger_id(display_name, nickname, avatar_url)')
+        .eq('group_id', groupId)
+        .eq('status', 'pending')
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
   static Future<void> respondToGroupRequest(
     String requestId,
     String status, {

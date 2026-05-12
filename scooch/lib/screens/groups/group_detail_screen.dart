@@ -24,6 +24,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> with SingleTicker
   RideGroup? _group;
   List<TripCost> _costs = [];
   List<Map<String, dynamic>> _members = [];
+  List<Map<String, dynamic>> _pendingRequests = [];
   bool _loading = true;
   String? _myRequestStatus;
   late final TabController _tabs = TabController(length: 2, vsync: this);
@@ -50,8 +51,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> with SingleTicker
       final members = await SupabaseService.getGroupMembers(widget.groupId);
 
       String? requestStatus;
-      if (profile != null && g != null && g.driverId != profile.id) {
-        requestStatus = await SupabaseService.getPassengerGroupRequestStatus(widget.groupId, profile.id);
+      List<Map<String, dynamic>> pending = [];
+
+      if (profile != null && g != null) {
+        if (g.driverId == profile.id) {
+          pending = await SupabaseService.getPendingGroupRequestsForGroup(widget.groupId);
+        } else {
+          requestStatus = await SupabaseService.getPassengerGroupRequestStatus(widget.groupId, profile.id);
+        }
       }
 
       if (mounted) {
@@ -60,6 +67,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> with SingleTicker
           _costs = costs;
           _members = members;
           _myRequestStatus = requestStatus;
+          _pendingRequests = pending;
         });
       }
     } catch (_) {
@@ -110,7 +118,13 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> with SingleTicker
       body: TabBarView(
         controller: _tabs,
         children: [
-          _InfoTab(group: _group!, isDriver: isDriver, groupId: widget.groupId),
+          _InfoTab(
+            group: _group!,
+            isDriver: isDriver,
+            groupId: widget.groupId,
+            pendingRequests: _pendingRequests,
+            onRespond: _respondToRequest,
+          ),
           _MembersCostsTab(
             group: _group!,
             costs: _costs,
@@ -175,6 +189,19 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> with SingleTicker
     );
   }
 
+  Future<void> _respondToRequest(String requestId, String status, String passengerId) async {
+    final profile = context.read<AuthProvider>().profile;
+    if (profile == null) return;
+    await context.read<GroupsProvider>().respondToGroupRequest(
+      requestId, status, profile.id,
+      groupId: widget.groupId, passengerId: passengerId,
+    );
+    // Reload this group's pending requests
+    final updated = await SupabaseService.getPendingGroupRequestsForGroup(widget.groupId);
+    if (mounted) setState(() => _pendingRequests = updated);
+    await _load();
+  }
+
   Future<void> _requestToJoin() async {
     final profile = context.read<AuthProvider>().profile;
     if (profile == null || _group == null) return;
@@ -236,7 +263,16 @@ class _InfoTab extends StatelessWidget {
   final RideGroup group;
   final bool isDriver;
   final String groupId;
-  const _InfoTab({required this.group, required this.isDriver, required this.groupId});
+  final List<Map<String, dynamic>> pendingRequests;
+  final Future<void> Function(String requestId, String status, String passengerId) onRespond;
+
+  const _InfoTab({
+    required this.group,
+    required this.isDriver,
+    required this.groupId,
+    required this.pendingRequests,
+    required this.onRespond,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -246,6 +282,110 @@ class _InfoTab extends StatelessWidget {
         _GroupHeader(group: group, isDriver: isDriver),
         const SizedBox(height: 24),
         _RouteCard(group: group),
+        if (isDriver && pendingRequests.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          _PendingRequestsSection(requests: pendingRequests, onRespond: onRespond),
+        ],
+      ],
+    );
+  }
+}
+
+class _PendingRequestsSection extends StatelessWidget {
+  final List<Map<String, dynamic>> requests;
+  final Future<void> Function(String requestId, String status, String passengerId) onRespond;
+
+  const _PendingRequestsSection({required this.requests, required this.onRespond});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(color: AppColors.warning.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+              child: const Icon(Icons.person_add_rounded, color: AppColors.warning, size: 16),
+            ),
+            const SizedBox(width: 10),
+            Text('Join requests', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: AppColors.warning, borderRadius: BorderRadius.circular(20)),
+              child: Text('${requests.length}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ...requests.map((req) {
+          final prof = req['profiles'] as Map<String, dynamic>?;
+          final name = prof?['display_name'] as String? ?? req['passenger_name'] as String? ?? 'Passenger';
+          final avatarUrl = prof?['avatar_url'] as String?;
+          final passengerId = req['passenger_id'] as String;
+          final requestId = req['id'] as String;
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.warning.withValues(alpha: 0.3), width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  AvatarWidget(avatarUrl: avatarUrl, displayName: name, size: 44),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name, style: Theme.of(context).textTheme.titleSmall),
+                        const SizedBox(height: 2),
+                        Text('Wants to join your lift club', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    children: [
+                      SizedBox(
+                        height: 34,
+                        child: ElevatedButton(
+                          onPressed: () => onRespond(requestId, 'accepted', passengerId),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.success,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            minimumSize: Size.zero,
+                          ),
+                          child: const Text('Accept', style: TextStyle(fontSize: 12)),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        height: 34,
+                        child: OutlinedButton(
+                          onPressed: () => onRespond(requestId, 'declined', passengerId),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.error,
+                            side: const BorderSide(color: AppColors.error),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            minimumSize: Size.zero,
+                          ),
+                          child: const Text('Decline', style: TextStyle(fontSize: 12)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
       ],
     );
   }
