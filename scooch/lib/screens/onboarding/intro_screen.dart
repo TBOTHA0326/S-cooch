@@ -92,7 +92,10 @@ class _IntroScreenState extends State<IntroScreen> {
                         color: AppColors.textPrimary,
                         letterSpacing: -0.5,
                       ),
-                    ),
+                    )
+                        .animate()
+                        .fadeIn(duration: 500.ms)
+                        .shimmer(delay: 600.ms, duration: 1000.ms, color: AppColors.primary.withValues(alpha: 0.5)),
                     const Spacer(),
                     TextButton(
                       onPressed: _finish,
@@ -181,7 +184,9 @@ class _IntroScreenState extends State<IntroScreen> {
                           ),
                         ),
                       ),
-                    ),
+                    )
+                        .animate(onPlay: (c) => c.repeat(reverse: true))
+                        .scaleXY(end: 1.02, duration: 1200.ms, curve: Curves.easeInOut),
 
                     if (_current == _pages.length - 1) ...[
                       const SizedBox(height: 16),

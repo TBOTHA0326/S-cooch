@@ -8,6 +8,7 @@ class AuthProvider extends ChangeNotifier {
   bool _loading = false;
   String? _error;
   bool _onboardingComplete = false;
+  int? _lastMilestoneShown;
 
   UserProfile? get profile => _profile;
   bool get loading => _loading;
@@ -118,6 +119,21 @@ class AuthProvider extends ChangeNotifier {
     await SupabaseService.updateMood(user.id, mood);
     _profile = _profile!.copyWith(currentMood: mood);
     notifyListeners();
+  }
+
+  /// Returns the milestone ride count if this is a new milestone (1, 10, 25, 50).
+  /// Returns null if no new milestone to celebrate.
+  int? consumePendingMilestone() {
+    if (_profile == null) return null;
+    final rides = _profile!.totalRides;
+    const milestones = [1, 10, 25, 50];
+    for (final m in milestones) {
+      if (rides >= m && (_lastMilestoneShown == null || _lastMilestoneShown! < m)) {
+        _lastMilestoneShown = m;
+        return m;
+      }
+    }
+    return null;
   }
 
   Future<void> completeOnboarding() async {

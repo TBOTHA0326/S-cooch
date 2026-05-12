@@ -12,6 +12,8 @@ import '../../services/supabase_service.dart';
 import '../../widgets/common/scooch_card.dart';
 import '../../widgets/common/avatar_widget.dart';
 import '../../widgets/common/section_header.dart';
+import '../../widgets/common/animated_counter.dart';
+import '../../widgets/common/confetti_overlay.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -23,11 +25,55 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _navIndex = 0;
   int _unreadCount = 0;
+  bool _celebrated = false;
 
   @override
   void initState() {
     super.initState();
     _loadNotifications();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkMilestone());
+  }
+
+  void _checkMilestone() {
+    if (_celebrated) return;
+    final milestone = context.read<AuthProvider>().consumePendingMilestone();
+    if (milestone == null || !mounted) return;
+    _celebrated = true;
+
+    final (emoji, title, subtitle) = switch (milestone) {
+      1  => ('🚀', 'First Scooch!', 'You\'ve completed your very first shared ride. Welcome to the club!'),
+      10 => ('🔟', 'Regular Rider!', '10 rides in the bag — you\'re officially a S\'cooch regular!'),
+      25 => ('🏅', 'Road Warrior!', '25 rides done — you\'re saving serious cash and the planet!'),
+      50 => ('🌟', 'Scooch Legend!', '50 rides?! You are an absolute legend. The road thanks you.'),
+      _  => ('🎉', 'Milestone!', 'You hit a new milestone!'),
+    };
+
+    showConfetti(context);
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 56)),
+            const SizedBox(height: 12),
+            Text(title, style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text(subtitle, style: Theme.of(context).textTheme.bodyMedium, textAlign: TextAlign.center),
+          ],
+        ),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Awesome! 🎉'),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _loadNotifications() async {
@@ -97,8 +143,13 @@ class _HomeScreenState extends State<HomeScreen> {
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
                   _OnboardingNudges(profile: profile),
+                  _NearbyPassengersBanner(profile: profile),
                   _MoodCard(currentMood: profile.currentMood),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
+                  _StreakCard(totalRides: profile.totalRides),
+                  const SizedBox(height: 16),
+                  _FuelMilestoneBanner(fuelSavedLitres: profile.fuelSavedLitres),
+                  const SizedBox(height: 8),
                   _StatsRow(profile: profile),
                   const SizedBox(height: 28),
                   SectionHeader(
@@ -212,14 +263,20 @@ class _HeroHeader extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          _greeting(),
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textOnDarkSecondary,
-                            letterSpacing: 0.3,
-                          ),
+                        Row(
+                          children: [
+                            Text(
+                              _greeting(),
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textOnDarkSecondary,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _RolePill(role: profile.role as String),
+                          ],
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -332,6 +389,35 @@ class _HeroHeader extends StatelessWidget {
   }
 }
 
+class _RolePill extends StatelessWidget {
+  final String role;
+  const _RolePill({required this.role});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDriver = role == 'Driver' || role == 'Both';
+    final color = isDriver ? const Color(0xFF60A5FA) : const Color(0xFF34D399);
+    final icon = isDriver ? Icons.drive_eta : Icons.airline_seat_recline_normal;
+    final label = role == 'Both' ? 'Driver & Passenger' : role;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.4), width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: color),
+          const SizedBox(width: 4),
+          Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color)),
+        ],
+      ),
+    );
+  }
+}
+
 class _HeroStat extends StatelessWidget {
   final String value;
   final String label;
@@ -352,8 +438,13 @@ class _HeroStat extends StatelessWidget {
         children: [
           Icon(icon, color: color, size: 18),
           const SizedBox(height: 6),
-          Text(
-            value,
+          AnimatedCounter(
+            value: double.tryParse(value.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0,
+            formatter: (v) {
+              if (value.endsWith('L')) return '${v.toStringAsFixed(1)}L';
+              if (value.endsWith('kg')) return '${v.toStringAsFixed(1)}kg';
+              return v.toInt().toString();
+            },
             style: GoogleFonts.inter(
               fontSize: 18,
               fontWeight: FontWeight.w800,
@@ -437,7 +528,10 @@ class _MoodCard extends StatelessWidget {
                 final mood = AppConstants.saMoods[i];
                 final selected = mood == currentMood;
                 return GestureDetector(
-                  onTap: () => auth.updateMood(mood),
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    auth.updateMood(mood);
+                  },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -448,7 +542,7 @@ class _MoodCard extends StatelessWidget {
                         color: selected ? AppColors.primary : AppColors.divider,
                         width: selected ? 0 : 1,
                       ),
-                      boxShadow: selected ? [BoxShadow(color: AppColors.primary.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))] : null,
+                      boxShadow: selected ? [BoxShadow(color: AppColors.primary.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 3))] : null,
                     ),
                     child: Text(
                       mood,
@@ -458,7 +552,7 @@ class _MoodCard extends StatelessWidget {
                         color: selected ? Colors.white : AppColors.textSecondary,
                       ),
                     ),
-                  ),
+                  ).animate(target: selected ? 1 : 0).scale(begin: const Offset(1, 1), end: const Offset(1.05, 1.05), duration: 150.ms),
                 );
               },
             ),
@@ -514,7 +608,15 @@ class _StatCard extends StatelessWidget {
             child: Icon(icon, color: color, size: 18),
           ),
           const SizedBox(height: 10),
-          Text(value, style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary, letterSpacing: -0.5)),
+          AnimatedCounter(
+            value: double.tryParse(value.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0,
+            formatter: (v) {
+              if (value.endsWith('L')) return '${v.toStringAsFixed(1)}L';
+              if (value.endsWith('kg')) return '${v.toStringAsFixed(1)}kg';
+              return v.toInt().toString();
+            },
+            style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary, letterSpacing: -0.5),
+          ),
           const SizedBox(height: 2),
           Text(label, style: Theme.of(context).textTheme.labelSmall),
         ],
@@ -536,11 +638,14 @@ class _QuickActions extends StatelessWidget {
         Expanded(child: _ActionTile(label: 'Find matches', icon: Icons.search_rounded, color: AppColors.primary, bg: AppColors.primaryLight, onTap: () => context.go('/matches'))),
         const SizedBox(width: 12),
         if (isDriver)
-          Expanded(child: _ActionTile(label: 'My trips', icon: Icons.map_rounded, color: AppColors.accentDark, bg: AppColors.accentLight, onTap: () => context.go('/driver/trips')))
+          Expanded(child: _ActionTile(label: 'My trips', icon: Icons.route_rounded, color: AppColors.accentDark, bg: AppColors.accentLight, onTap: () => context.go('/driver/trips')))
         else
           Expanded(child: _ActionTile(label: 'My requests', icon: Icons.inbox_rounded, color: AppColors.accentDark, bg: AppColors.accentLight, onTap: () => context.go('/passenger/my-requests'))),
         const SizedBox(width: 12),
-        Expanded(child: _ActionTile(label: 'My costs', icon: Icons.receipt_long_rounded, color: AppColors.info, bg: AppColors.infoLight, onTap: () => context.go('/profile'))),
+        if (isDriver)
+          Expanded(child: _ActionTile(label: 'Earnings', icon: Icons.bar_chart_rounded, color: AppColors.info, bg: AppColors.infoLight, onTap: () => context.go('/driver/earnings')))
+        else
+          Expanded(child: _ActionTile(label: 'Lift clubs', icon: Icons.group_rounded, color: AppColors.info, bg: AppColors.infoLight, onTap: () => context.go('/groups'))),
       ],
     ).animate().fadeIn(delay: 200.ms);
   }
@@ -558,7 +663,10 @@ class _ActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ScoochCard(
-      onTap: onTap,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
       child: Column(
         children: [
@@ -927,6 +1035,101 @@ class _ActivityFeedState extends State<_ActivityFeed> {
   }
 }
 
+// ─── Nearby Passengers Banner ─────────────────────────────────────────────────
+
+class _NearbyPassengersBanner extends StatefulWidget {
+  final dynamic profile;
+  const _NearbyPassengersBanner({required this.profile});
+
+  @override
+  State<_NearbyPassengersBanner> createState() => _NearbyPassengersBannerState();
+}
+
+class _NearbyPassengersBannerState extends State<_NearbyPassengersBanner> {
+  int _count = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final posts = await SupabaseService.getPassengerPosts(
+        excludeUserId: widget.profile?.id as String?,
+        nearArea: widget.profile?.homeArea as String?,
+        nearDestination: widget.profile?.destination as String?,
+      );
+      if (mounted) setState(() => _count = posts.length);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_count == 0) return const SizedBox.shrink();
+
+    final isDriver = widget.profile?.isDriver as bool? ?? false;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: GestureDetector(
+        onTap: () => context.go('/groups'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: isDriver ? AppColors.primary.withValues(alpha: 0.08) : AppColors.accent.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: isDriver ? AppColors.primary.withValues(alpha: 0.25) : AppColors.accent.withValues(alpha: 0.25),
+              width: 1.5,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: isDriver ? AppColors.primaryLight : AppColors.accentLight,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  isDriver ? Icons.person_search_rounded : Icons.directions_car_outlined,
+                  color: isDriver ? AppColors.primary : AppColors.accentDark,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isDriver
+                          ? '$_count passenger${_count == 1 ? '' : 's'} looking for a lift near you'
+                          : '$_count lift request${_count == 1 ? '' : 's'} on your route',
+                      style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.textPrimary),
+                    ),
+                    Text(
+                      isDriver ? 'Tap to see who needs a ride' : 'Tap to browse lift requests',
+                      style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 12,
+                color: isDriver ? AppColors.primary : AppColors.accentDark,
+              ),
+            ],
+          ),
+        ),
+      ).animate().fadeIn(delay: 90.ms).slideX(begin: 0.03, end: 0),
+    );
+  }
+}
+
 // ─── Notifications Sheet ──────────────────────────────────────────────────────
 
 class _NotificationsSheet extends StatelessWidget {
@@ -1005,5 +1208,154 @@ class _NotificationsSheet extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// ─── Streak Card ──────────────────────────────────────────────────────────────
+
+class _StreakCard extends StatelessWidget {
+  final int totalRides;
+  const _StreakCard({required this.totalRides});
+
+  @override
+  Widget build(BuildContext context) {
+    final streak = (totalRides % 7 == 0 && totalRides > 0) ? 7 : totalRides % 7;
+    final hasStreak = streak > 0;
+
+    return ScoochCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: hasStreak ? const Color(0xFFFFF7ED) : AppColors.surfaceVariant,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  hasStreak ? '🔥' : '💤',
+                  style: const TextStyle(fontSize: 18),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Commute Streak', style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      hasStreak ? '$streak day${streak == 1 ? "" : "s"} this week' : 'Start your streak today!',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: hasStreak ? const Color(0xFFEA580C) : AppColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (hasStreak)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFFF97316), Color(0xFFEF4444)]),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '🔥 $streak',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: List.generate(7, (i) {
+              final lit = i < streak;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: i < 6 ? 4 : 0),
+                  child: AnimatedContainer(
+                    duration: Duration(milliseconds: 200 + i * 50),
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: lit
+                          ? (i == streak - 1 ? const Color(0xFFEF4444) : const Color(0xFFF97316))
+                          : AppColors.divider,
+                      borderRadius: BorderRadius.circular(4),
+                      boxShadow: lit
+                          ? [BoxShadow(color: const Color(0xFFF97316).withValues(alpha: 0.4), blurRadius: 6, offset: const Offset(0, 2))]
+                          : null,
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+                .map((d) => Expanded(child: Text(d, style: Theme.of(context).textTheme.labelSmall, textAlign: TextAlign.center)))
+                .toList(),
+          ),
+        ],
+      ),
+    ).animate().fadeIn(delay: 180.ms).slideY(begin: 0.05, end: 0);
+  }
+}
+
+// ─── Fuel Milestone Banner ────────────────────────────────────────────────────
+
+class _FuelMilestoneBanner extends StatelessWidget {
+  final double fuelSavedLitres;
+  const _FuelMilestoneBanner({required this.fuelSavedLitres});
+
+  @override
+  Widget build(BuildContext context) {
+    final milestone = _getMilestone(fuelSavedLitres);
+    if (milestone == null) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF064E3B), Color(0xFF065F46)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          children: [
+            Text(milestone.$1, style: const TextStyle(fontSize: 32)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(milestone.$2, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white)),
+                  const SizedBox(height: 3),
+                  Text(milestone.$3, style: const TextStyle(fontSize: 12, color: Color(0xFF6EE7B7))),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ).animate().fadeIn(delay: 200.ms).scale(begin: const Offset(0.95, 0.95), end: const Offset(1, 1)),
+    );
+  }
+
+  static (String, String, String)? _getMilestone(double litres) {
+    if (litres >= 120) return ('🚀', 'Epic Saver!', 'You\'ve saved enough fuel to drive from Joburg to Cape Town!');
+    if (litres >= 80) return ('🐘', 'Kruger Champion', 'You\'ve saved enough fuel for a round trip to Kruger Park!');
+    if (litres >= 40) return ('🏖️', 'Durban Tripper!', 'You\'ve saved enough fuel to drive to Durban and back!');
+    if (litres >= 20) return ('🌿', 'Eco Star', 'You\'ve saved ${litres.toStringAsFixed(0)}L of fuel — keep going!');
+    if (litres >= 10) return ('⛽', 'Petrol Saver', 'You\'ve saved ${litres.toStringAsFixed(1)}L of fuel so far!');
+    return null;
   }
 }

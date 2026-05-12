@@ -4,10 +4,13 @@ import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../core/theme.dart';
 import '../../core/constants.dart';
+import '../../core/badges.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/groups_provider.dart';
 import '../../widgets/common/scooch_card.dart';
 import '../../widgets/common/avatar_widget.dart';
 import '../../widgets/common/role_badge.dart';
+import '../../widgets/common/badge_chip.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -108,25 +111,10 @@ class ProfileScreen extends StatelessWidget {
 
           const SizedBox(height: 20),
 
-          // Badges (placeholder)
-          ScoochCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Badges', style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _Badge(emoji: '🚗', label: 'Commuter'),
-                    if (profile.totalRides >= 30) _Badge(emoji: '🏆', label: 'Shotgun Legend'),
-                    if (profile.fuelSavedLitres >= 10) _Badge(emoji: '⛽', label: 'Petrol Hero'),
-                    _Badge(emoji: '🌍', label: 'Green Commuter'),
-                  ],
-                ),
-              ],
-            ),
+          // Badge wall
+          _BadgeWall(
+            profile: profile,
+            groupCount: context.watch<GroupsProvider>().myGroups.length,
           ).animate().fadeIn(delay: 200.ms),
 
           const SizedBox(height: 20),
@@ -217,26 +205,89 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
-class _Badge extends StatelessWidget {
-  final String emoji;
-  final String label;
-  const _Badge({required this.emoji, required this.label});
+class _BadgeWall extends StatelessWidget {
+  final dynamic profile;
+  final int groupCount;
+  const _BadgeWall({required this.profile, required this.groupCount});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+    final earned = computeEarnedBadges(profile, groupCount: groupCount);
+    final locked = computeLockedBadges(profile, groupCount: groupCount);
+
+    return ScoochCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(emoji, style: const TextStyle(fontSize: 14)),
-          const SizedBox(width: 6),
-          Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+          Row(
+            children: [
+              const Text('🏅', style: TextStyle(fontSize: 18)),
+              const SizedBox(width: 8),
+              Text('Your badges', style: Theme.of(context).textTheme.titleMedium),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${earned.length}/${earned.length + locked.length}',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: AppColors.primary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (earned.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceVariant,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  const Text('🚀', style: TextStyle(fontSize: 24)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Complete your first shared ride to earn your first badge!',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: earned.asMap().entries.map((e) => BadgeChip(badge: e.value, large: true)
+                .animate()
+                .scale(
+                  delay: Duration(milliseconds: 80 * e.key),
+                  begin: const Offset(0.5, 0.5),
+                  end: const Offset(1, 1),
+                  curve: Curves.elasticOut,
+                  duration: 600.ms,
+                )
+                .fadeIn(delay: Duration(milliseconds: 80 * e.key)),
+              ).toList(),
+            ),
+          if (locked.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            Text(
+              'Keep going to unlock',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: locked.map((b) => BadgeChip(badge: b, locked: true, large: true)).toList(),
+            ),
+          ],
         ],
       ),
     );
