@@ -6,6 +6,7 @@ import '../models/ride_request.dart';
 import '../models/trip_cost.dart';
 import '../models/match_result.dart';
 import '../models/passenger_post.dart';
+import '../models/community_group.dart';
 
 class SupabaseService {
   static final _client = Supabase.instance.client;
@@ -610,6 +611,76 @@ class SupabaseService {
         .order('submitted_at', ascending: false)
         .limit(1)
         .maybeSingle();
+  }
+
+  // ── Community Groups ──────────────────────────────────────────────────────
+
+  static Future<List<CommunityGroup>> getMyCommunityGroups(String userId) async {
+    final rows = await _client
+        .from('community_members')
+        .select('community_id, communities(*)')
+        .eq('user_id', userId);
+    return rows
+        .map((r) => CommunityGroup.fromMap(r['communities'] as Map<String, dynamic>))
+        .toList();
+  }
+
+  static Future<List<CommunityGroup>> getAllCommunityGroups({String? search}) async {
+    var query = _client.from('communities').select();
+    if (search != null && search.isNotEmpty) {
+      query = query.ilike('name', '%$search%');
+    }
+    final rows = await query.order('member_count', ascending: false).limit(50);
+    return rows.map((r) => CommunityGroup.fromMap(r)).toList();
+  }
+
+  static Future<String> createCommunityGroup(CommunityGroup group) async {
+    final row = await _client.from('communities').insert(group.toMap()).select().single();
+    final id = row['id'] as String;
+    // Auto-join as admin
+    await _client.from('community_members').insert({
+      'community_id': id,
+      'user_id': group.createdBy,
+      'role': 'admin',
+    });
+    return id;
+  }
+
+  static Future<void> joinCommunityGroup(String communityId, String userId) async {
+    await _client.from('community_members').upsert({
+      'community_id': communityId,
+      'user_id': userId,
+      'role': 'member',
+    }, onConflict: 'community_id,user_id');
+    await _client.rpc('increment_community_members', params: {'p_community_id': communityId});
+  }
+
+  static Future<void> leaveCommunityGroup(String communityId, String userId) async {
+    await _client
+        .from('community_members')
+        .delete()
+        .eq('community_id', communityId)
+        .eq('user_id', userId);
+  }
+
+  static Future<bool> isCommunityMember(String communityId, String userId) async {
+    final row = await _client
+        .from('community_members')
+        .select('id')
+        .eq('community_id', communityId)
+        .eq('user_id', userId)
+        .maybeSingle();
+    return row != null;
+  }
+
+  static Future<List<RideGroup>> getLiftClubsForCommunity(String communityId) async {
+    final rows = await _client
+        .from('ride_groups')
+        .select()
+        .eq('community_id', communityId)
+        .eq('is_active', true)
+        .order('created_at', ascending: false);
+    return rows.map((r) => RideGroup.fromMap(r)).toList();
   }
 
   // Extracts meaningful place-name words from a location string.

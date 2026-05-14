@@ -2,18 +2,23 @@ import 'package:flutter/foundation.dart';
 import '../models/ride_group.dart';
 import '../models/ride_request.dart';
 import '../models/trip_cost.dart';
+import '../models/community_group.dart';
 import '../services/supabase_service.dart';
 
 class GroupsProvider extends ChangeNotifier {
   List<RideGroup> _myGroups = [];
   List<RideRequest> _pendingRequests = [];
   List<Map<String, dynamic>> _pendingGroupRequests = [];
+  List<CommunityGroup> _myCommunities = [];
   bool _loading = false;
+  bool _communitiesLoading = false;
 
   List<RideGroup> get myGroups => _myGroups;
   List<RideRequest> get pendingRequests => _pendingRequests;
   List<Map<String, dynamic>> get pendingGroupRequests => _pendingGroupRequests;
+  List<CommunityGroup> get myCommunities => _myCommunities;
   bool get loading => _loading;
+  bool get communitiesLoading => _communitiesLoading;
 
   Future<void> loadMyGroups(String userId) async {
     _loading = true;
@@ -107,6 +112,54 @@ class GroupsProvider extends ChangeNotifier {
       return await SupabaseService.getGroupCosts(groupId);
     } catch (_) {
       return [];
+    }
+  }
+
+  Future<void> loadMyCommunities(String userId) async {
+    _communitiesLoading = true;
+    notifyListeners();
+    try {
+      _myCommunities = await SupabaseService.getMyCommunityGroups(userId);
+    } catch (_) {
+      _myCommunities = [];
+    } finally {
+      _communitiesLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> createCommunityGroup(CommunityGroup group) async {
+    try {
+      final id = await SupabaseService.createCommunityGroup(group);
+      final created = CommunityGroup.fromMap({...group.toMap(), 'id': id, 'member_count': 1, 'is_verified': false, 'created_at': DateTime.now().toIso8601String()});
+      _myCommunities.insert(0, created);
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> joinCommunity(String communityId, String userId) async {
+    try {
+      await SupabaseService.joinCommunityGroup(communityId, userId);
+      final updated = await SupabaseService.getMyCommunityGroups(userId);
+      _myCommunities = updated;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> leaveCommunity(String communityId, String userId) async {
+    try {
+      await SupabaseService.leaveCommunityGroup(communityId, userId);
+      _myCommunities.removeWhere((c) => c.id == communityId);
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 }

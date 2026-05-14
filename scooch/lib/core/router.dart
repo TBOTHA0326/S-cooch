@@ -22,6 +22,8 @@ import '../screens/matches/matches_screen.dart';
 import '../screens/groups/groups_screen.dart';
 import '../screens/groups/group_detail_screen.dart';
 import '../screens/groups/create_group_screen.dart';
+import '../screens/groups/community_group_detail_screen.dart';
+import '../screens/groups/create_community_group_screen.dart';
 import '../screens/cost/record_cost_screen.dart';
 import '../screens/profile/profile_screen.dart';
 import '../screens/profile/edit_profile_screen.dart';
@@ -121,7 +123,16 @@ GoRouter createRouter(AuthProvider auth) {
         path: '/groups',
         builder: (_, __) => const GroupsScreen(),
         routes: [
-          GoRoute(path: 'create', builder: (_, __) => const CreateGroupScreen()),
+          GoRoute(
+            path: 'create',
+            builder: (_, state) {
+              final extra = state.extra as Map<String, dynamic>?;
+              return CreateGroupScreen(
+                communityId: extra?['communityId'] as String?,
+                communityName: extra?['communityName'] as String?,
+              );
+            },
+          ),
           GoRoute(
             path: ':id',
             builder: (_, state) => GroupDetailScreen(groupId: state.pathParameters['id']!),
@@ -129,6 +140,16 @@ GoRouter createRouter(AuthProvider auth) {
           GoRoute(
             path: ':id/cost',
             builder: (_, state) => RecordCostScreen(groupId: state.pathParameters['id']!),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/community-groups',
+        routes: [
+          GoRoute(path: 'create', builder: (_, __) => const CreateCommunityGroupScreen()),
+          GoRoute(
+            path: ':id',
+            builder: (_, state) => CommunityGroupDetailScreen(communityId: state.pathParameters['id']!),
           ),
         ],
       ),

@@ -8,7 +8,9 @@ import '../../providers/groups_provider.dart';
 import '../../widgets/common/places_autocomplete_field.dart';
 
 class CreateGroupScreen extends StatefulWidget {
-  const CreateGroupScreen({super.key});
+  final String? communityId;
+  final String? communityName;
+  const CreateGroupScreen({super.key, this.communityId, this.communityName});
 
   @override
   State<CreateGroupScreen> createState() => _CreateGroupScreenState();
@@ -74,6 +76,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
       currentMembers: 1,
       isActive: true,
       createdAt: DateTime.now(),
+      communityId: widget.communityId,
     );
 
     final ok = await context.read<GroupsProvider>().createGroup(group);
@@ -111,7 +114,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Create lift club'),
-        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.go('/groups')),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => widget.communityId != null ? context.go('/community-groups/${widget.communityId}') : context.go('/groups'),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -120,6 +126,24 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (widget.communityName != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 20),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.group_outlined, color: AppColors.primary, size: 16),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('Part of: ${widget.communityName}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.primary))),
+                    ],
+                  ),
+                ),
+              ],
               Text('Name your club', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
               Text('Give your lift club a memorable name.', style: Theme.of(context).textTheme.bodyMedium),

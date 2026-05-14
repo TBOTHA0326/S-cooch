@@ -11,6 +11,7 @@ class RideGroup {
   final int currentMembers;
   final bool isActive;
   final DateTime createdAt;
+  final String? communityId;
 
   const RideGroup({
     required this.id,
@@ -25,6 +26,7 @@ class RideGroup {
     required this.currentMembers,
     required this.isActive,
     required this.createdAt,
+    this.communityId,
   });
 
   bool get isFull => currentMembers >= maxSeats;
@@ -44,6 +46,7 @@ class RideGroup {
       currentMembers: map['current_members'] as int? ?? 1,
       isActive: map['is_active'] as bool? ?? true,
       createdAt: DateTime.parse(map['created_at'] as String),
+      communityId: map['community_id'] as String?,
     );
   }
 
@@ -53,7 +56,7 @@ class RideGroup {
       homeArea: homeArea, destination: destination, departureTime: departureTime,
       returnTime: returnTime, maxSeats: maxSeats,
       currentMembers: currentMembers ?? this.currentMembers,
-      isActive: isActive, createdAt: createdAt,
+      isActive: isActive, createdAt: createdAt, communityId: communityId,
     );
   }
 
@@ -69,6 +72,7 @@ class RideGroup {
       'max_seats': maxSeats,
       'current_members': currentMembers,
       'is_active': isActive,
+      if (communityId != null) 'community_id': communityId,
     };
   }
 }

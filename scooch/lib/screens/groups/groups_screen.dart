@@ -3,9 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme.dart';
+import '../../core/constants.dart';
 import '../../models/ride_group.dart';
 import '../../models/passenger_post.dart';
+import '../../models/community_group.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/groups_provider.dart';
 import '../../services/supabase_service.dart';
@@ -27,9 +30,11 @@ class _GroupsScreenState extends State<GroupsScreen> with SingleTickerProviderSt
   List<RideGroup> _nearMeGroups = [];
   List<PassengerPost> _passengerPosts = [];
   List<PassengerPost> _postSearchResults = [];
+  List<CommunityGroup> _discoverCommunities = [];
   bool _searching = false;
   bool _loadingNearMe = false;
   bool _loadingPosts = false;
+  bool _loadingCommunities = false;
 
   @override
   void initState() {
@@ -37,11 +42,13 @@ class _GroupsScreenState extends State<GroupsScreen> with SingleTickerProviderSt
     final profile = context.read<AuthProvider>().profile;
     if (profile != null) {
       context.read<GroupsProvider>().loadMyGroups(profile.id);
+      context.read<GroupsProvider>().loadMyCommunities(profile.id);
       if (profile.isDriver) {
         context.read<GroupsProvider>().loadPendingGroupRequests(profile.id);
       }
       _loadNearMe(profile);
       _loadPassengerPosts(profile);
+      _loadDiscoverCommunities();
     }
     _tabs.addListener(() {
       if (_tabs.indexIsChanging) setState(() {});
@@ -53,6 +60,17 @@ class _GroupsScreenState extends State<GroupsScreen> with SingleTickerProviderSt
     _tabs.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadDiscoverCommunities() async {
+    setState(() => _loadingCommunities = true);
+    try {
+      final results = await SupabaseService.getAllCommunityGroups();
+      if (mounted) setState(() => _discoverCommunities = results);
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingCommunities = false);
+    }
   }
 
   Future<void> _loadNearMe(UserProfile profile) async {
@@ -110,16 +128,22 @@ class _GroupsScreenState extends State<GroupsScreen> with SingleTickerProviderSt
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Lift clubs'),
+        title: const Text('Groups & Lift clubs'),
         leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.go('/home')),
         actions: [
-          if (profile?.isDriver ?? false)
+          if (_tabs.index == 0)
             IconButton(
               icon: const Icon(Icons.add_circle_outline),
-              tooltip: 'Create group',
+              tooltip: 'Create a group',
+              onPressed: () => context.go('/community-groups/create'),
+            )
+          else if (_tabs.index == 1 && (profile?.isDriver ?? false))
+            IconButton(
+              icon: const Icon(Icons.add_circle_outline),
+              tooltip: 'Create lift club',
               onPressed: () => context.go('/groups/create'),
-            ),
-          if (profile?.isPassenger ?? false)
+            )
+          else if (_tabs.index == 2 && (profile?.isPassenger ?? false))
             IconButton(
               icon: const Icon(Icons.post_add_rounded),
               tooltip: 'Post lift request',
@@ -131,28 +155,38 @@ class _GroupsScreenState extends State<GroupsScreen> with SingleTickerProviderSt
           indicatorColor: AppColors.primary,
           labelColor: AppColors.primary,
           unselectedLabelColor: AppColors.textSecondary,
-          tabs: [
-            Tab(text: 'My groups${groups.myGroups.isNotEmpty ? " (${groups.myGroups.length})" : ""}'),
-            const Tab(text: 'Near me'),
-            const Tab(text: 'Lift requests'),
+          tabs: const [
+            Tab(text: 'Groups'),
+            Tab(text: 'Lift clubs'),
+            Tab(text: 'Lift requests'),
           ],
         ),
       ),
       body: TabBarView(
         controller: _tabs,
         children: [
-          _MyGroupsTab(groups: groups, profile: profile, onBrowseNearMe: () => _tabs.animateTo(1)),
-          _NearMeTab(
-            groups: _nearMeGroups,
-            loading: _loadingNearMe,
-            searchCtrl: _searchCtrl,
-            searching: _searching,
-            results: _searchResults,
-            onSearch: _search,
-            userId: profile?.id ?? '',
+          _GroupsTab(
+            myCommunities: groups.myCommunities,
+            discoverCommunities: _discoverCommunities,
+            loading: groups.communitiesLoading || _loadingCommunities,
+            profile: profile,
             onRefresh: () async {
-              if (profile != null) await _loadNearMe(profile);
+              if (profile != null) {
+                await context.read<GroupsProvider>().loadMyCommunities(profile.id);
+                await _loadDiscoverCommunities();
+              }
             },
+          ),
+          _LiftClubsTab(
+            groups: groups,
+            nearMeGroups: _nearMeGroups,
+            searchResults: _searchResults,
+            loadingNearMe: _loadingNearMe,
+            searching: _searching,
+            searchCtrl: _searchCtrl,
+            profile: profile,
+            onSearch: _search,
+            onRefresh: () async { if (profile != null) await _loadNearMe(profile); },
           ),
           _LiftRequestsTab(
             posts: _passengerPosts,
@@ -172,74 +206,70 @@ class _GroupsScreenState extends State<GroupsScreen> with SingleTickerProviderSt
   }
 }
 
-// ─── My Groups Tab ─────────────────────────────────────────────────────────────
+// ─── Groups Tab (community groups hub) ────────────────────────────────────────
 
-class _MyGroupsTab extends StatelessWidget {
-  final GroupsProvider groups;
+class _GroupsTab extends StatelessWidget {
+  final List<CommunityGroup> myCommunities;
+  final List<CommunityGroup> discoverCommunities;
+  final bool loading;
   final dynamic profile;
-  final VoidCallback? onBrowseNearMe;
-  const _MyGroupsTab({required this.groups, required this.profile, this.onBrowseNearMe});
+  final Future<void> Function() onRefresh;
+
+  const _GroupsTab({
+    required this.myCommunities,
+    required this.discoverCommunities,
+    required this.loading,
+    required this.profile,
+    required this.onRefresh,
+  });
 
   @override
   Widget build(BuildContext context) {
-    if (groups.loading) return const Center(child: CircularProgressIndicator());
+    if (loading) return const Center(child: CircularProgressIndicator());
+
+    final myIds = myCommunities.map((c) => c.id).toSet();
+    final discover = discoverCommunities.where((c) => !myIds.contains(c.id)).toList();
 
     return RefreshIndicator(
-      onRefresh: () async {
-        if (profile != null) {
-          final gp = context.read<GroupsProvider>();
-          await gp.loadMyGroups(profile.id as String);
-          if (profile.isDriver as bool) {
-            await gp.loadPendingGroupRequests(profile.id as String);
-          }
-        }
-      },
+      onRefresh: onRefresh,
       child: CustomScrollView(
         slivers: [
-          if ((profile?.isDriver ?? false) && groups.pendingGroupRequests.isNotEmpty)
-            SliverToBoxAdapter(
-              child: _PendingRequestsBanner(
-                count: groups.pendingGroupRequests.length,
-                onTap: () => _showRequests(context, groups, profile),
+          // My groups section
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+              child: Row(
+                children: [
+                  Text('My groups', style: Theme.of(context).textTheme.titleMedium),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: () => context.go('/community-groups/create'),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('New'),
+                  ),
+                ],
               ),
             ),
+          ),
 
-          if (groups.myGroups.isEmpty)
-            SliverFillRemaining(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
+          if (myCommunities.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceVariant,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.divider),
+                  ),
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(color: AppColors.primaryLight, shape: BoxShape.circle),
-                        child: const Icon(Icons.directions_car_outlined, color: AppColors.primary, size: 40),
-                      ),
-                      const SizedBox(height: 20),
-                      Text('No groups yet', style: Theme.of(context).textTheme.titleLarge),
-                      const SizedBox(height: 8),
-                      Text(
-                        (profile?.isDriver ?? false)
-                            ? 'Create a lift club to start picking up passengers on your route.'
-                            : 'You haven\'t joined a lift club yet. Find one near you on the "Near me" tab.',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 24),
-                      if (profile?.isDriver ?? false)
-                        ElevatedButton.icon(
-                          onPressed: () => context.go('/groups/create'),
-                          icon: const Icon(Icons.add, size: 18),
-                          label: const Text('Create a lift club'),
-                        )
-                      else
-                        OutlinedButton.icon(
-                          onPressed: onBrowseNearMe,
-                          icon: const Icon(Icons.location_on_outlined, size: 18),
-                          label: const Text('Browse groups near me'),
-                        ),
+                      const Icon(Icons.group_outlined, color: AppColors.textSecondary, size: 36),
+                      const SizedBox(height: 10),
+                      Text('No groups yet', style: Theme.of(context).textTheme.titleSmall),
+                      const SizedBox(height: 4),
+                      Text('Join or create a group — e.g. your company, university, or estate.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.textSecondary), textAlign: TextAlign.center),
                     ],
                   ),
                 ),
@@ -247,15 +277,197 @@ class _MyGroupsTab extends StatelessWidget {
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               sliver: SliverList.separated(
-                itemCount: groups.myGroups.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (_, i) => _GroupCard(group: groups.myGroups[i], index: i, currentUserId: profile?.id as String? ?? ''),
+                itemCount: myCommunities.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (_, i) => _CommunityCard(community: myCommunities[i], isMember: true, index: i),
               ),
             ),
+
+          // Discover section
+          if (discover.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                child: Text('Discover groups', style: Theme.of(context).textTheme.titleMedium),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+              sliver: SliverList.separated(
+                itemCount: discover.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (_, i) => _CommunityCard(community: discover[i], isMember: false, index: i),
+              ),
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+class _CommunityCard extends StatelessWidget {
+  final CommunityGroup community;
+  final bool isMember;
+  final int index;
+  const _CommunityCard({required this.community, required this.isMember, required this.index});
+
+  @override
+  Widget build(BuildContext context) {
+    final typeLabel = AppConstants.communityTypes.firstWhere(
+      (c) => c['type'] == community.type,
+      orElse: () => {'label': community.type, 'icon': '🏢'},
+    );
+
+    return GestureDetector(
+      onTap: () { HapticFeedback.selectionClick(); context.go('/community-groups/${community.id}'); },
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: isMember ? AppColors.primary.withValues(alpha: 0.25) : AppColors.divider),
+          boxShadow: AppShadows.sm,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Center(child: Text(typeLabel['icon'] ?? '🏢', style: const TextStyle(fontSize: 22))),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text(community.name, style: Theme.of(context).textTheme.titleSmall, overflow: TextOverflow.ellipsis)),
+                      if (community.isVerified) const Icon(Icons.verified_rounded, color: AppColors.primary, size: 14),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(typeLabel['label'] ?? community.type, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary)),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.people_outline, size: 12, color: AppColors.textSecondary),
+                      const SizedBox(width: 3),
+                      Text('${community.memberCount} member${community.memberCount == 1 ? '' : 's'}', style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary)),
+                      if (community.city != null) ...[
+                        const SizedBox(width: 10),
+                        const Icon(Icons.location_on_outlined, size: 12, color: AppColors.textSecondary),
+                        const SizedBox(width: 3),
+                        Text(community.city!, style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary)),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            if (isMember)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
+                child: const Text('Member', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.primary)),
+              )
+            else
+              const Icon(Icons.chevron_right_rounded, color: AppColors.textTertiary, size: 20),
+          ],
+        ),
+      ),
+    ).animate().fadeIn(delay: Duration(milliseconds: 50 * index)).slideY(begin: 0.04, end: 0);
+  }
+}
+
+// ─── Lift Clubs Tab ───────────────────────────────────────────────────────────
+
+class _LiftClubsTab extends StatelessWidget {
+  final GroupsProvider groups;
+  final List<RideGroup> nearMeGroups;
+  final List<RideGroup> searchResults;
+  final bool loadingNearMe;
+  final bool searching;
+  final TextEditingController searchCtrl;
+  final dynamic profile;
+  final Function(String) onSearch;
+  final Future<void> Function() onRefresh;
+
+  const _LiftClubsTab({
+    required this.groups,
+    required this.nearMeGroups,
+    required this.searchResults,
+    required this.loadingNearMe,
+    required this.searching,
+    required this.searchCtrl,
+    required this.profile,
+    required this.onSearch,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isSearching = searchCtrl.text.isNotEmpty;
+    final userId = profile?.id as String? ?? '';
+
+    return Column(
+      children: [
+        if ((profile?.isDriver ?? false) && groups.pendingGroupRequests.isNotEmpty)
+          _PendingRequestsBanner(
+            count: groups.pendingGroupRequests.length,
+            onTap: () => _showRequests(context, groups, profile),
+          ),
+
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+          child: TextField(
+            controller: searchCtrl,
+            onChanged: onSearch,
+            decoration: InputDecoration(
+              hintText: 'Search by area or destination...',
+              prefixIcon: searching
+                  ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+                  : const Icon(Icons.search),
+              suffixIcon: searchCtrl.text.isNotEmpty
+                  ? IconButton(icon: const Icon(Icons.clear), onPressed: () { searchCtrl.clear(); onSearch(''); })
+                  : null,
+            ),
+          ),
+        ),
+
+        if (!isSearching && groups.myGroups.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 6),
+            child: Row(
+              children: [
+                Text('My lift clubs', style: Theme.of(context).textTheme.labelMedium?.copyWith(color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+          ...groups.myGroups.map((g) => Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: _GroupCard(group: g, index: 0, currentUserId: userId),
+          )),
+        ],
+
+        Expanded(
+          child: loadingNearMe
+              ? const Center(child: CircularProgressIndicator())
+              : isSearching
+                  ? _GroupList(groups: searchResults, userId: userId, emptyMsg: 'No lift clubs found for "${searchCtrl.text}"')
+                  : RefreshIndicator(
+                      onRefresh: onRefresh,
+                      child: _GroupList(groups: nearMeGroups, userId: userId, emptyMsg: 'No lift clubs found near your area yet.'),
+                    ),
+        ),
+      ],
     );
   }
 
@@ -273,92 +485,6 @@ class _MyGroupsTab extends StatelessWidget {
   }
 }
 
-// ─── Near Me Tab ───────────────────────────────────────────────────────────────
-
-class _NearMeTab extends StatelessWidget {
-  final List<RideGroup> groups;
-  final bool loading;
-  final TextEditingController searchCtrl;
-  final bool searching;
-  final List<RideGroup> results;
-  final Function(String) onSearch;
-  final String userId;
-  final Future<void> Function() onRefresh;
-
-  const _NearMeTab({
-    required this.groups,
-    required this.loading,
-    required this.searchCtrl,
-    required this.searching,
-    required this.results,
-    required this.onSearch,
-    required this.userId,
-    required this.onRefresh,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isSearching = searchCtrl.text.isNotEmpty;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-          child: TextField(
-            controller: searchCtrl,
-            onChanged: onSearch,
-            decoration: InputDecoration(
-              hintText: 'Search by area or destination...',
-              prefixIcon: searching
-                  ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
-                  : const Icon(Icons.search),
-              suffixIcon: searchCtrl.text.isNotEmpty
-                  ? IconButton(icon: const Icon(Icons.clear), onPressed: () { searchCtrl.clear(); onSearch(''); })
-                  : null,
-            ),
-          ),
-        ),
-
-        if (!isSearching) ...[
-          Container(
-            margin: const EdgeInsets.fromLTRB(24, 4, 24, 0),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.primary.withValues(alpha: 0.15)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.location_on_outlined, size: 16, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Showing lift clubs that match your home area or destination. Tap one to view details and request to join.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.primary),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
-
-        Expanded(
-          child: loading
-              ? const Center(child: CircularProgressIndicator())
-              : isSearching
-                  ? _GroupList(groups: results, userId: userId, emptyMsg: 'No groups found for "${searchCtrl.text}"')
-                  : RefreshIndicator(
-                      onRefresh: onRefresh,
-                      child: _GroupList(groups: groups, userId: userId, emptyMsg: 'No groups found near your area yet.\nSearch above or check back later.'),
-                    ),
-        ),
-      ],
-    );
-  }
-}
 
 class _GroupList extends StatelessWidget {
   final List<RideGroup> groups;

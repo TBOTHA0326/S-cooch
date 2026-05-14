@@ -36,7 +36,9 @@
       "Bash(git -C \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\" show 4749a89:scooch/lib/screens/home/home_screen.dart)",
       "Bash(git -C \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\" show 4749a89:scooch/lib/screens/groups/groups_screen.dart)",
       "Bash(git -C \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\" show 4749a89:scooch/lib/screens/onboarding/role_selection_screen.dart)",
-      "PowerShell(\\(Get-Content \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\\\\scooch\\\\lib\\\\screens\\\\groups\\\\group_detail_screen.dart\"\\).Count)"
+      "PowerShell(\\(Get-Content \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\\\\scooch\\\\lib\\\\screens\\\\groups\\\\group_detail_screen.dart\"\\).Count)",
+      "Bash(dir /s /b \"c:\\\\Personal Projects\\\\Tiaan\\\\S-cooch\\\\scooch\\\\lib\\\\*.dart\")",
+      "Bash(findstr /i \"router app main\")"
     ]
   }
 }

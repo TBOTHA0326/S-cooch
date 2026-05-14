@@ -25,13 +25,13 @@ class AppConstants {
   ];
 
   static const List<Map<String, String>> communityTypes = [
-    {'type': 'university', 'label': 'University / College', 'icon': 'school'},
-    {'type': 'company', 'label': 'Company / Employer', 'icon': 'business'},
-    {'type': 'industrial_park', 'label': 'Industrial / Office Park', 'icon': 'factory'},
-    {'type': 'estate', 'label': 'Estate / Complex', 'icon': 'home_work'},
-    {'type': 'church', 'label': 'Church / Faith Community', 'icon': 'favorite'},
-    {'type': 'sports_club', 'label': 'Sports Club', 'icon': 'sports'},
-    {'type': 'general', 'label': 'General Community', 'icon': 'people'},
+    {'type': 'university', 'label': 'University / College', 'icon': '🎓'},
+    {'type': 'company', 'label': 'Company / Employer', 'icon': '🏢'},
+    {'type': 'industrial_park', 'label': 'Industrial / Office Park', 'icon': '🏭'},
+    {'type': 'estate', 'label': 'Estate / Complex', 'icon': '🏘️'},
+    {'type': 'church', 'label': 'Church / Faith Community', 'icon': '⛪'},
+    {'type': 'sports_club', 'label': 'Sports Club', 'icon': '⚽'},
+    {'type': 'general', 'label': 'General Community', 'icon': '👥'},
   ];
 
   static const double avgFuelPriceLitre = 22.50;
