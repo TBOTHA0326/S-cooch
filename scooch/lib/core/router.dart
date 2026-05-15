@@ -144,14 +144,12 @@ GoRouter createRouter(AuthProvider auth) {
         ],
       ),
       GoRoute(
-        path: '/community-groups',
-        routes: [
-          GoRoute(path: 'create', builder: (_, __) => const CreateCommunityGroupScreen()),
-          GoRoute(
-            path: ':id',
-            builder: (_, state) => CommunityGroupDetailScreen(communityId: state.pathParameters['id']!),
-          ),
-        ],
+        path: '/community-groups/create',
+        builder: (_, __) => const CreateCommunityGroupScreen(),
+      ),
+      GoRoute(
+        path: '/community-groups/:id',
+        builder: (_, state) => CommunityGroupDetailScreen(communityId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/profile',
