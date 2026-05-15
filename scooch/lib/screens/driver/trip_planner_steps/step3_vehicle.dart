@@ -19,8 +19,9 @@ class _Step3VehicleState extends State<Step3Vehicle> {
   late TextEditingController _consumptionCtrl;
   late String _fuelType;
   late bool _useAutoCalc;
+  late int _maxPassengers;
 
-  final _fuelTypes = ['Petrol 95', 'Petrol 98', 'Diesel', 'E10', 'LPG'];
+  static const _fuelTypes = ['Petrol 95', 'Petrol 98', 'Diesel', 'E10', 'LPG'];
 
   @override
   void initState() {
@@ -31,6 +32,7 @@ class _Step3VehicleState extends State<Step3Vehicle> {
     _consumptionCtrl = TextEditingController(text: widget.trip.consumptionLper100km?.toString() ?? '');
     _fuelType = widget.trip.fuelType ?? 'Petrol 95';
     _useAutoCalc = widget.trip.useAutoCalc;
+    _maxPassengers = widget.trip.maxPassengers;
   }
 
   @override
@@ -50,6 +52,7 @@ class _Step3VehicleState extends State<Step3Vehicle> {
       consumptionLper100km: _consumptionCtrl.text.isEmpty ? null : double.tryParse(_consumptionCtrl.text),
       fuelType: _fuelType,
       useAutoCalc: _useAutoCalc,
+      maxPassengers: _maxPassengers,
     ));
   }
 
@@ -58,33 +61,94 @@ class _Step3VehicleState extends State<Step3Vehicle> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Vehicle & Fuel (Optional)', style: Theme.of(context).textTheme.headlineSmall),
-        const SizedBox(height: 8),
+        Text('Vehicle & Capacity', style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 6),
         Text(
-          'Add vehicle details to enable auto-cost calculation',
+          'Set your seat count and optionally add vehicle details for auto-cost calculation.',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
         ),
         const SizedBox(height: 24),
-        TextFormField(
-          controller: _makeCtrl,
-          decoration: const InputDecoration(labelText: 'Vehicle make', hintText: 'e.g., Toyota', prefixIcon: Icon(Icons.directions_car_outlined)),
-          onChanged: (_) => _updateTrip(),
+
+        // ── Max passengers ────────────────────────────────────────────────
+        Text('Passengers you can take', style: Theme.of(context).textTheme.labelMedium),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceVariant,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.divider),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.airline_seat_recline_normal_rounded, color: AppColors.primary, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$_maxPassengers passenger${_maxPassengers == 1 ? '' : 's'}',
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      'Total car: ${_maxPassengers + 1} people (incl. you)',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Row(
+                children: [
+                  _CounterButton(
+                    icon: Icons.remove,
+                    onTap: _maxPassengers > 1
+                        ? () => setState(() { _maxPassengers--; _updateTrip(); })
+                        : null,
+                  ),
+                  const SizedBox(width: 6),
+                  _CounterButton(
+                    icon: Icons.add,
+                    onTap: _maxPassengers < 7
+                        ? () => setState(() { _maxPassengers++; _updateTrip(); })
+                        : null,
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: _modelCtrl,
-          decoration: const InputDecoration(labelText: 'Vehicle model', hintText: 'e.g., Fortuner', prefixIcon: Icon(Icons.directions_car_outlined)),
-          onChanged: (_) => _updateTrip(),
+
+        const SizedBox(height: 24),
+        Text('Vehicle details (optional)', style: Theme.of(context).textTheme.labelMedium),
+        const SizedBox(height: 10),
+
+        // ── Vehicle fields ────────────────────────────────────────────────
+        Row(
+          children: [
+            Expanded(
+              child: TextFormField(
+                controller: _makeCtrl,
+                decoration: const InputDecoration(labelText: 'Make', hintText: 'Toyota', prefixIcon: Icon(Icons.directions_car_outlined)),
+                onChanged: (_) => _updateTrip(),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextFormField(
+                controller: _modelCtrl,
+                decoration: const InputDecoration(labelText: 'Model', hintText: 'Fortuner', prefixIcon: Icon(Icons.directions_car_outlined)),
+                onChanged: (_) => _updateTrip(),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           value: _fuelType,
           decoration: const InputDecoration(labelText: 'Fuel type', prefixIcon: Icon(Icons.local_gas_station_outlined)),
           items: _fuelTypes.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-          onChanged: (val) => setState(() {
-            _fuelType = val!;
-            _updateTrip();
-          }),
+          onChanged: (val) => setState(() { _fuelType = val!; _updateTrip(); }),
         ),
         const SizedBox(height: 16),
         Row(
@@ -93,7 +157,7 @@ class _Step3VehicleState extends State<Step3Vehicle> {
               child: TextFormField(
                 controller: _tankCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Tank capacity (L)', hintText: 'e.g., 60', prefixIcon: Icon(Icons.water_drop_outlined)),
+                decoration: const InputDecoration(labelText: 'Tank (L)', hintText: '60', prefixIcon: Icon(Icons.water_drop_outlined)),
                 onChanged: (_) => _updateTrip(),
               ),
             ),
@@ -101,35 +165,58 @@ class _Step3VehicleState extends State<Step3Vehicle> {
             Expanded(
               child: TextFormField(
                 controller: _consumptionCtrl,
-                keyboardType: TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Consumption (L/100km)', hintText: 'e.g., 8.5', prefixIcon: Icon(Icons.trending_down)),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'L/100km', hintText: '8.5', prefixIcon: Icon(Icons.trending_down)),
                 onChanged: (_) => _updateTrip(),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.success.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
+            color: AppColors.info.withValues(alpha: 0.07),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.info.withValues(alpha: 0.25)),
           ),
           child: Row(
             children: [
-              Icon(Icons.check_circle_outline, color: AppColors.success, size: 16),
+              Icon(Icons.info_outline_rounded, color: AppColors.info, size: 16),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'All fields are optional. You can skip and enter costs manually.',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: AppColors.success),
+                  'Vehicle details unlock auto fuel-cost calculation. All fields are optional.',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(color: AppColors.info),
                 ),
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _CounterButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback? onTap;
+  const _CounterButton({required this.icon, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: enabled ? AppColors.primary : AppColors.divider,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icon, color: enabled ? Colors.white : AppColors.textTertiary, size: 18),
+      ),
     );
   }
 }

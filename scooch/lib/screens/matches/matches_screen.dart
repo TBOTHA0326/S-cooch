@@ -104,11 +104,14 @@ class _MatchesScreenState extends State<MatchesScreen> {
                       )
                     else
                       Expanded(
-                        child: ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 12),
-                          itemBuilder: (_, i) => _MatchCard(match: filtered[i], index: i),
+                        child: RefreshIndicator(
+                          onRefresh: _loadMatches,
+                          child: ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 12),
+                            itemBuilder: (_, i) => _MatchCard(match: filtered[i], index: i),
+                          ),
                         ),
                       ),
                   ],

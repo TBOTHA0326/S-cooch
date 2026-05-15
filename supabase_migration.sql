@@ -23,3 +23,23 @@ create policy "Drivers can view requests for their trips" on public.trip_request
   using (exists (select 1 from trips t where t.id = trip_id and t.driver_id = auth.uid()));
 create policy "Drivers can respond to trip requests" on public.trip_requests for update
   using (exists (select 1 from trips t where t.id = trip_id and t.driver_id = auth.uid()));
+
+-- Migration: add pickup_address + unique constraint to ride_requests
+-- ride_requests is the group join-request table. The pickup_address column was
+-- missing, causing the upsert to fail whenever a user entered a pickup address.
+-- The unique constraint is required for ON CONFLICT upsert to work correctly.
+
+alter table public.ride_requests
+  add column if not exists pickup_address text not null default '';
+
+alter table public.ride_requests
+  drop constraint if exists ride_requests_group_passenger_unique;
+alter table public.ride_requests
+  add constraint ride_requests_group_passenger_unique unique (group_id, passenger_id);
+
+-- Passengers need an update policy so the upsert can replace a previous pending
+-- request (e.g. if they change their pickup address and resubmit).
+drop policy if exists "Passengers can update own requests" on public.ride_requests;
+create policy "Passengers can update own requests" on public.ride_requests for update
+  using  (auth.uid() = passenger_id)
+  with check (auth.uid() = passenger_id);

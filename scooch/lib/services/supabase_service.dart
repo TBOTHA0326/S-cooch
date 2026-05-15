@@ -126,6 +126,8 @@ class SupabaseService {
   static Future<RideGroup?> getGroupById(String groupId) async {
     final data = await _client.from('ride_groups').select().eq('id', groupId).maybeSingle();
     if (data == null) return null;
+    final memberRows = await _client.from('group_members').select('id').eq('group_id', groupId);
+    data['current_members'] = memberRows.length + 1; // passengers + driver
     return RideGroup.fromMap(data);
   }
 
@@ -163,6 +165,24 @@ class SupabaseService {
       final id = row['id'] as String;
       if (seen.add(id)) all.add(row);
     }
+
+    // Patch each group with the real member count from group_members
+    if (all.isNotEmpty) {
+      final groupIds = all.map((r) => r['id'] as String).toList();
+      final passengerRows = await _client
+          .from('group_members')
+          .select('group_id')
+          .inFilter('group_id', groupIds);
+      final countMap = <String, int>{};
+      for (final r in passengerRows) {
+        final gid = r['group_id'] as String;
+        countMap[gid] = (countMap[gid] ?? 0) + 1;
+      }
+      for (final row in all) {
+        row['current_members'] = (countMap[row['id'] as String] ?? 0) + 1; // passengers + driver
+      }
+    }
+
     return all.map(RideGroup.fromMap).toList();
   }
 
@@ -177,6 +197,21 @@ class SupabaseService {
       q = q.neq('driver_id', excludeUserId);
     }
     final rows = await q.order('created_at', ascending: false);
+    if (rows.isNotEmpty) {
+      final groupIds = rows.map((r) => r['id'] as String).toList();
+      final passengerRows = await _client
+          .from('group_members')
+          .select('group_id')
+          .inFilter('group_id', groupIds);
+      final countMap = <String, int>{};
+      for (final r in passengerRows) {
+        final gid = r['group_id'] as String;
+        countMap[gid] = (countMap[gid] ?? 0) + 1;
+      }
+      for (final row in rows) {
+        row['current_members'] = (countMap[row['id'] as String] ?? 0) + 1;
+      }
+    }
     return rows.map(RideGroup.fromMap).toList();
   }
 

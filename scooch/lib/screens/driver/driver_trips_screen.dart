@@ -49,22 +49,22 @@ class _DriverTripsScreenState extends State<DriverTripsScreen> {
       body: SafeArea(
         child: trips.loading
             ? const Center(child: CircularProgressIndicator())
-            : trips.trips.isEmpty
-                ? const _EmptyState()
-                : RefreshIndicator(
-                    onRefresh: () async => _loadTrips(),
-                    child: ListView.builder(
-                      padding: const EdgeInsets.all(24),
-                      itemCount: trips.trips.length,
-                      itemBuilder: (_, i) {
-                        final trip = trips.trips[i];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _TripCard(trip: trip, onTap: () => context.go('/driver/trip/${trip.id}/manage')),
-                        );
-                      },
-                    ),
-                  ),
+            : RefreshIndicator(
+                onRefresh: () async => _loadTrips(),
+                child: trips.trips.isEmpty
+                    ? const _EmptyState()
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(24),
+                        itemCount: trips.trips.length,
+                        itemBuilder: (_, i) {
+                          final trip = trips.trips[i];
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _TripCard(trip: trip, onTap: () => context.go('/driver/trip/${trip.id}/manage')),
+                          );
+                        },
+                      ),
+              ),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => context.go('/driver/trip-planner'),
@@ -80,6 +80,7 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(28),
       child: Column(
         children: [

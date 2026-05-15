@@ -127,6 +127,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> with SingleTicker
             groupId: widget.groupId,
             pendingRequests: _pendingRequests,
             onRespond: _respondToRequest,
+            memberCount: _members.length + 1,
           ),
           _MembersCostsTab(
             group: _group!,
@@ -270,6 +271,7 @@ class _InfoTab extends StatelessWidget {
   final String groupId;
   final List<Map<String, dynamic>> pendingRequests;
   final Future<void> Function(String requestId, String status, String passengerId) onRespond;
+  final int memberCount;
 
   const _InfoTab({
     required this.group,
@@ -277,6 +279,7 @@ class _InfoTab extends StatelessWidget {
     required this.groupId,
     required this.pendingRequests,
     required this.onRespond,
+    required this.memberCount,
   });
 
   @override
@@ -284,7 +287,7 @@ class _InfoTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        _GroupHeader(group: group, isDriver: isDriver),
+        _GroupHeader(group: group, isDriver: isDriver, memberCount: memberCount),
         const SizedBox(height: 24),
         _RouteCard(group: group),
         if (isDriver && pendingRequests.isNotEmpty) ...[
@@ -550,7 +553,8 @@ class _MemberRow extends StatelessWidget {
 class _GroupHeader extends StatelessWidget {
   final RideGroup group;
   final bool isDriver;
-  const _GroupHeader({required this.group, required this.isDriver});
+  final int memberCount;
+  const _GroupHeader({required this.group, required this.isDriver, required this.memberCount});
 
   @override
   Widget build(BuildContext context) {
@@ -597,11 +601,11 @@ class _GroupHeader extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _Pill(label: '${group.currentMembers}/${group.maxSeats + 1} members', color: AppColors.primary),
+              _Pill(label: '$memberCount/${group.maxSeats + 1} members', color: AppColors.primary),
               const SizedBox(width: 8),
               _Pill(
-                label: group.isFull ? 'Full' : '${group.availableSeats} open',
-                color: group.isFull ? AppColors.error : AppColors.success,
+                label: memberCount >= group.maxSeats + 1 ? 'Full' : '${group.maxSeats + 1 - memberCount} open',
+                color: memberCount >= group.maxSeats + 1 ? AppColors.error : AppColors.success,
               ),
             ],
           ),

@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +28,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _navIndex = 0;
   int _unreadCount = 0;
   bool _celebrated = false;
+  int _refreshCounter = 0;
+  bool _notificationsOpen = false;
 
   @override
   void initState() {
@@ -77,6 +80,16 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _refresh() async {
+    final profile = context.read<AuthProvider>().profile;
+    if (profile == null) return;
+    setState(() => _refreshCounter++);
+    await Future.wait([
+      _loadNotifications(),
+      context.read<GroupsProvider>().loadMyGroups(profile.id),
+    ]);
+  }
+
   Future<void> _loadNotifications() async {
     final profile = context.read<AuthProvider>().profile;
     if (profile == null) return;
@@ -87,11 +100,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _showNotifications() async {
+    if (_notificationsOpen) return;
     final profile = context.read<AuthProvider>().profile;
     if (profile == null) return;
+    _notificationsOpen = true;
     final items = await SupabaseService.getRecentNotifications(profile.id);
-    if (!mounted) return;
-    showModalBottomSheet(
+    if (!mounted) { _notificationsOpen = false; return; }
+    await showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surface,
       isScrollControlled: true,
@@ -106,6 +121,7 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       ),
     );
+    _notificationsOpen = false;
   }
 
   void _onNavTap(int index) {
@@ -131,8 +147,11 @@ class _HomeScreenState extends State<HomeScreen> {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: AppColors.background,
-        body: CustomScrollView(
-          slivers: [
+        body: RefreshIndicator(
+          onRefresh: _refresh,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
             // Dark hero header
             SliverToBoxAdapter(child: _HeroHeader(profile: profile, unreadCount: _unreadCount, onNotificationTap: _showNotifications)),
             // Content
@@ -142,7 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 delegate: SliverChildListDelegate([
                   _OnboardingNudges(profile: profile),
                   _CommunityBanner(profile: profile),
-                  _NearbyPassengersBanner(profile: profile),
+                  _NearbyPassengersBanner(key: ValueKey(_refreshCounter), profile: profile),
                   _MoodCard(currentMood: profile.currentMood),
                   const SizedBox(height: 16),
                   _StreakCard(totalRides: profile.totalRides),
@@ -167,12 +186,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 28),
                   const SectionHeader(title: 'Recent activity'),
                   const SizedBox(height: 14),
-                  _ActivityFeed(userId: profile.id),
+                  _ActivityFeed(key: ValueKey(_refreshCounter), userId: profile.id),
                   const SizedBox(height: 16),
                 ]),
               ),
             ),
           ],
+          ),
         ),
         bottomNavigationBar: _BottomNav(currentIndex: _navIndex, onTap: _onNavTap),
       ),
@@ -238,167 +258,257 @@ class _HeroHeader extends StatelessWidget {
         ? profile.nickname as String
         : (profile.displayName as String).split(' ').first;
 
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF0F172A), Color(0xFF1E3A5F)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    return Stack(
+      children: [
+        // ── Deep background ─────────────────────────────────────────────────
+        Positioned.fill(
+          child: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF060C18), Color(0xFF0C1A32)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+          ),
         ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top row
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              _greeting(),
-                              style: GoogleFonts.inter(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textOnDarkSecondary,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            _RolePill(role: profile.role as String),
-                            if (profile.isVerified as bool) ...[
-                              const SizedBox(width: 6),
-                              const _VerifiedBadge(),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          name,
-                          style: GoogleFonts.inter(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: -0.5,
-                            height: 1.2,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if ((profile.communityName as String?)?.isNotEmpty == true) ...[
-                          const SizedBox(height: 2),
+
+        // ── Colour orbs — the "light sources" the glass blurs through ───────
+        Positioned(
+          top: -60,
+          right: -30,
+          child: Container(
+            width: 280,
+            height: 280,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  const Color(0xFF2563EB).withValues(alpha: 0.50),
+                  const Color(0xFF2563EB).withValues(alpha: 0.0),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: -40,
+          left: -60,
+          child: Container(
+            width: 240,
+            height: 240,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  const Color(0xFF7C3AED).withValues(alpha: 0.40),
+                  const Color(0xFF7C3AED).withValues(alpha: 0.0),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 20,
+          left: 10,
+          child: Container(
+            width: 140,
+            height: 140,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  const Color(0xFF0EA5E9).withValues(alpha: 0.22),
+                  const Color(0xFF0EA5E9).withValues(alpha: 0.0),
+                ],
+              ),
+            ),
+          ),
+        ),
+
+        // ── Content ──────────────────────────────────────────────────────────
+        SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Top row
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Row(
                             children: [
-                              const Icon(Icons.location_city_rounded, size: 11, color: Color(0xFF7DD3FC)),
-                              const SizedBox(width: 4),
                               Text(
-                                profile.communityName as String,
-                                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: const Color(0xFF7DD3FC)),
+                                _greeting(),
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withValues(alpha: 0.55),
+                                  letterSpacing: 0.3,
+                                ),
                               ),
+                              const SizedBox(width: 8),
+                              _RolePill(role: profile.role as String),
+                              if (profile.isVerified as bool) ...[
+                                const SizedBox(width: 6),
+                                const _VerifiedBadge(),
+                              ],
                             ],
                           ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  // Notification bell
-                  GestureDetector(
-                    onTap: onNotificationTap,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.15), width: 1),
+                          const SizedBox(height: 2),
+                          Text(
+                            name,
+                            style: GoogleFonts.inter(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: -0.5,
+                              height: 1.2,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          child: const Icon(Icons.notifications_outlined, color: Colors.white, size: 22),
-                        ),
-                        if (unreadCount > 0)
-                          Positioned(
-                            right: -4,
-                            top: -4,
-                            child: Container(
-                              width: 18,
-                              height: 18,
-                              decoration: BoxDecoration(
-                                color: AppColors.error,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: const Color(0xFF0F172A), width: 2),
+                          if ((profile.communityName as String?)?.isNotEmpty == true) ...[
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                const Icon(Icons.location_city_rounded, size: 11, color: Color(0xFF7DD3FC)),
+                                const SizedBox(width: 4),
+                                Text(
+                                  profile.communityName as String,
+                                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: const Color(0xFF7DD3FC)),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+
+                    // Notification bell — glass button
+                    GestureDetector(
+                      onTap: onNotificationTap,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                              child: Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.22),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: const Icon(Icons.notifications_outlined, color: Colors.white, size: 22),
                               ),
-                              child: Center(
-                                child: Text(
-                                  '$unreadCount',
-                                  style: GoogleFonts.inter(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          if (unreadCount > 0)
+                            Positioned(
+                              right: -4,
+                              top: -4,
+                              child: Container(
+                                width: 18,
+                                height: 18,
+                                decoration: BoxDecoration(
+                                  color: AppColors.error,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: const Color(0xFF060C18), width: 2),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    '$unreadCount',
+                                    style: GoogleFonts.inter(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  GestureDetector(
-                    onTap: () => GoRouter.of(context).go('/profile'),
-                    child: AvatarWidget(
-                      avatarUrl: profile.avatarUrl as String?,
-                      displayName: profile.displayName as String,
-                      size: 44,
-                      showBorder: true,
-                    ),
-                  ),
-                ],
-              ).animate().fadeIn(duration: 400.ms),
-
-              const SizedBox(height: 24),
-
-              // Mini stats strip
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 1),
-                ),
-                child: Row(
-                  children: [
-                    _HeroStat(
-                      value: '${profile.totalRides}',
-                      label: 'Rides',
-                      icon: Icons.directions_car_rounded,
-                    ),
-                    _HeroStatDivider(),
-                    _HeroStat(
-                      value: '${(profile.fuelSavedLitres as double).toStringAsFixed(1)}L',
-                      label: 'Fuel saved',
-                      icon: Icons.local_gas_station_rounded,
-                      color: AppColors.accent,
-                    ),
-                    _HeroStatDivider(),
-                    _HeroStat(
-                      value: '${((profile.fuelSavedLitres as double) * AppConstants.co2GramsPerLitre / 1000).toStringAsFixed(1)}kg',
-                      label: 'CO₂ saved',
-                      icon: Icons.eco_rounded,
-                      color: AppColors.success,
+                    const SizedBox(width: 10),
+                    GestureDetector(
+                      onTap: () => GoRouter.of(context).go('/profile'),
+                      child: AvatarWidget(
+                        avatarUrl: profile.avatarUrl as String?,
+                        displayName: profile.displayName as String,
+                        size: 44,
+                        showBorder: true,
+                      ),
                     ),
                   ],
-                ),
-              ).animate().fadeIn(delay: 150.ms).slideY(begin: 0.05, end: 0),
-            ],
+                ).animate().fadeIn(duration: 400.ms),
+
+                const SizedBox(height: 24),
+
+                // Stats strip — glassmorphism card
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.white.withValues(alpha: 0.13),
+                            Colors.white.withValues(alpha: 0.06),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border(
+                          top: BorderSide(color: Colors.white.withValues(alpha: 0.38), width: 1),
+                          left: BorderSide(color: Colors.white.withValues(alpha: 0.22), width: 1),
+                          right: BorderSide(color: Colors.white.withValues(alpha: 0.08), width: 1),
+                          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06), width: 1),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          _HeroStat(
+                            value: '${profile.totalRides}',
+                            label: 'Rides',
+                            icon: Icons.directions_car_rounded,
+                          ),
+                          _HeroStatDivider(),
+                          _HeroStat(
+                            value: '${(profile.fuelSavedLitres as double).toStringAsFixed(1)}L',
+                            label: 'Fuel saved',
+                            icon: Icons.local_gas_station_rounded,
+                            color: AppColors.accent,
+                          ),
+                          _HeroStatDivider(),
+                          _HeroStat(
+                            value: '${((profile.fuelSavedLitres as double) * AppConstants.co2GramsPerLitre / 1000).toStringAsFixed(1)}kg',
+                            label: 'CO₂ saved',
+                            icon: Icons.eco_rounded,
+                            color: AppColors.success,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ).animate().fadeIn(delay: 150.ms).slideY(begin: 0.05, end: 0),
+              ],
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -1216,7 +1326,7 @@ class _StepData {
 
 class _ActivityFeed extends StatefulWidget {
   final String userId;
-  const _ActivityFeed({required this.userId});
+  const _ActivityFeed({super.key, required this.userId});
 
   @override
   State<_ActivityFeed> createState() => _ActivityFeedState();
@@ -1355,7 +1465,7 @@ class _ActivityFeedState extends State<_ActivityFeed> {
 
 class _NearbyPassengersBanner extends StatefulWidget {
   final dynamic profile;
-  const _NearbyPassengersBanner({required this.profile});
+  const _NearbyPassengersBanner({super.key, required this.profile});
 
   @override
   State<_NearbyPassengersBanner> createState() => _NearbyPassengersBannerState();

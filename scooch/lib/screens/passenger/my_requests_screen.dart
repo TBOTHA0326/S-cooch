@@ -72,21 +72,24 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _requests.isEmpty
-              ? _EmptyRequests()
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.all(24),
-                    itemCount: _requests.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (_, i) => _RequestCard(
-                      request: _requests[i],
-                      index: i,
-                      onCancel: () => _cancel(_requests[i]['id'] as String),
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: _requests.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [_EmptyRequests()],
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(24),
+                      itemCount: _requests.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (_, i) => _RequestCard(
+                        request: _requests[i],
+                        index: i,
+                        onCancel: () => _cancel(_requests[i]['id'] as String),
+                      ),
                     ),
-                  ),
-                ),
+            ),
     );
   }
 }

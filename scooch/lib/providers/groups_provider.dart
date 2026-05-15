@@ -67,6 +67,16 @@ class GroupsProvider extends ChangeNotifier {
     String? passengerId,
   }) async {
     try {
+      // Capture passenger name before removing from list
+      final req = _pendingGroupRequests.firstWhere(
+        (r) => r['id'] == requestId,
+        orElse: () => <String, dynamic>{},
+      );
+      final passengerProfile = req['profiles'] as Map<String, dynamic>?;
+      final passengerName = passengerProfile?['display_name'] as String?
+          ?? req['passenger_name'] as String?
+          ?? 'Someone';
+
       await SupabaseService.respondToGroupRequest(requestId, status, groupId: groupId, passengerId: passengerId);
       _pendingGroupRequests.removeWhere((r) => r['id'] == requestId);
       notifyListeners();
@@ -83,6 +93,24 @@ class GroupsProvider extends ChangeNotifier {
           type: accepted ? 'success' : 'info',
           link: '/groups',
         );
+      }
+
+      // Notify existing group members when a new person joins
+      if (status == 'accepted' && groupId != null && passengerId != null) {
+        final groupIdx = _myGroups.indexWhere((g) => g.id == groupId);
+        final groupName = groupIdx >= 0 ? _myGroups[groupIdx].name : 'your lift club';
+        final members = await SupabaseService.getGroupMembers(groupId);
+        for (final member in members) {
+          final memberId = member['user_id'] as String?;
+          if (memberId == null || memberId == driverId || memberId == passengerId) continue;
+          await SupabaseService.sendNotification(
+            memberId,
+            title: '$passengerName joined $groupName',
+            body: 'Your lift club has a new member. Say hi!',
+            type: 'info',
+            link: '/groups/$groupId',
+          );
+        }
       }
 
       // Refresh groups if accepted (member count changed)

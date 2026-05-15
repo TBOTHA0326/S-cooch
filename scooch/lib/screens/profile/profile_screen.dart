@@ -9,6 +9,7 @@ import '../../core/badges.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/groups_provider.dart';
 import '../../services/supabase_service.dart';
+import '../../services/biometric_service.dart';
 import '../../widgets/common/scooch_card.dart';
 import '../../widgets/common/avatar_widget.dart';
 import '../../widgets/common/role_badge.dart';
@@ -153,6 +154,16 @@ class ProfileScreen extends StatelessWidget {
             ).animate().fadeIn(delay: 200.ms),
 
           const SizedBox(height: 32),
+
+          FutureBuilder<bool>(
+            future: BiometricService.isAvailable(),
+            builder: (context, snap) {
+              if (snap.data != true) return const SizedBox.shrink();
+              return _BiometricTile(auth: auth).animate().fadeIn(delay: 230.ms);
+            },
+          ),
+
+          const SizedBox(height: 16),
 
           OutlinedButton.icon(
             onPressed: () async {
@@ -661,6 +672,80 @@ class _TypeChip extends StatelessWidget {
         ),
         child: Text(label, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: selected ? Colors.white : AppColors.textPrimary)),
       ),
+    );
+  }
+}
+
+// ─── Biometric Settings Tile ──────────────────────────────────────────────────
+
+class _BiometricTile extends StatelessWidget {
+  final AuthProvider auth;
+  const _BiometricTile({required this.auth});
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = auth.biometricEnabled;
+    return FutureBuilder<bool>(
+      future: BiometricService.isFacePrimary(),
+      builder: (_, snap) {
+        final isFace = snap.data ?? false;
+        final icon = isFace ? Icons.face_rounded : Icons.fingerprint_rounded;
+        final label = isFace ? 'Face ID login' : 'Fingerprint login';
+
+        return ScoochCard(
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: enabled
+                      ? AppColors.primary.withValues(alpha: 0.1)
+                      : AppColors.surfaceVariant,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: enabled ? AppColors.primary : AppColors.textSecondary, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: Theme.of(context).textTheme.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(
+                      enabled
+                          ? 'Active — log in with one touch'
+                          : 'Sign in with your password to enable',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: enabled ? AppColors.success : AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (enabled)
+                Switch(
+                  value: true,
+                  activeThumbColor: AppColors.primary,
+                  onChanged: (_) async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (_) => AlertDialog(
+                        title: const Text('Disable biometric login?'),
+                        content: const Text("You'll need to enter your password next time you sign in."),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+                          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Disable', style: TextStyle(color: AppColors.error))),
+                        ],
+                      ),
+                    );
+                    if (confirmed == true) await auth.disableBiometricLogin();
+                  },
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

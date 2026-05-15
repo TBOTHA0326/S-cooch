@@ -6,6 +6,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/biometric_service.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LOGIN
@@ -23,6 +24,37 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
   bool _obscure = true;
+  bool _biometricAvailable = false;
+  bool _biometricTriggered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initBiometrics();
+  }
+
+  Future<void> _initBiometrics() async {
+    final available = await BiometricService.isAvailable();
+    final enabled = await BiometricService.isEnabled();
+    if (!mounted) return;
+    setState(() => _biometricAvailable = available);
+    if (available && enabled && !_biometricTriggered) {
+      _biometricTriggered = true;
+      await Future.delayed(const Duration(milliseconds: 400));
+      if (mounted) _loginWithBiometrics();
+    }
+  }
+
+  Future<void> _loginWithBiometrics() async {
+    final auth = context.read<AuthProvider>();
+    final ok = await auth.signInWithBiometrics();
+    if (!mounted) return;
+    if (!ok && auth.error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(auth.error!), backgroundColor: AppColors.error),
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -33,8 +65,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
+    final email = _emailCtrl.text.trim();
+    final password = _passwordCtrl.text;
     final auth = context.read<AuthProvider>();
-    final ok = await auth.signIn(_emailCtrl.text.trim(), _passwordCtrl.text);
+    final ok = await auth.signIn(email, password);
     if (!mounted) return;
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -44,7 +78,43 @@ class _LoginScreenState extends State<LoginScreen> {
           duration: const Duration(seconds: 5),
         ),
       );
+      return;
     }
+    // Offer to enable biometrics if available and not yet set up
+    if (_biometricAvailable && !auth.biometricEnabled) {
+      _showEnableBiometricSheet(auth, email, password);
+    }
+  }
+
+  void _showEnableBiometricSheet(AuthProvider auth, String email, String password) {
+    if (!mounted) return;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => _BiometricEnableSheet(
+        onEnable: () async {
+          Navigator.pop(context);
+          final passed = await BiometricService.authenticate(
+            'Verify your identity to enable biometric login',
+          );
+          if (!mounted) return;
+          if (passed) {
+            await auth.enableBiometricLogin(email, password);
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Biometric login enabled!'),
+                backgroundColor: AppColors.success,
+              ),
+            );
+          }
+        },
+        onSkip: () => Navigator.pop(context),
+      ),
+    );
   }
 
   @override
@@ -131,6 +201,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     loading: auth.loading,
                     onTap: _login,
                   ).animate().fadeIn(delay: 260.ms),
+
+                  if (_biometricAvailable && auth.biometricEnabled) ...[
+                    const SizedBox(height: 16),
+                    _BiometricButton(onTap: _loginWithBiometrics)
+                        .animate().fadeIn(delay: 280.ms),
+                  ],
 
                   const SizedBox(height: 32),
 
@@ -596,6 +672,138 @@ class _AuthDivider extends StatelessWidget {
         ),
         Expanded(child: Container(height: 1, color: AppColors.divider)),
       ],
+    );
+  }
+}
+
+class _BiometricButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _BiometricButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: BiometricService.isFacePrimary(),
+      builder: (_, snap) {
+        final isFace = snap.data ?? false;
+        return GestureDetector(
+          onTap: () { HapticFeedback.selectionClick(); onTap(); },
+          child: Container(
+            width: double.infinity,
+            height: 54,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.primary.withValues(alpha: 0.3), width: 1.5),
+              boxShadow: AppShadows.sm,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  isFace ? Icons.face_rounded : Icons.fingerprint_rounded,
+                  color: AppColors.primary,
+                  size: 24,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  isFace ? 'Sign in with Face ID' : 'Sign in with fingerprint',
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _BiometricEnableSheet extends StatelessWidget {
+  final VoidCallback onEnable;
+  final VoidCallback onSkip;
+  const _BiometricEnableSheet({required this.onEnable, required this.onSkip});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: BiometricService.isFacePrimary(),
+      builder: (_, snap) {
+        final isFace = snap.data ?? false;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(28, 0, 28, MediaQuery.of(context).viewInsets.bottom + 36),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Center(
+                child: Container(
+                  width: 36, height: 4,
+                  decoration: BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
+              const SizedBox(height: 28),
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.gradientStart, AppColors.gradientEnd],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(color: AppColors.primary.withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 6)),
+                  ],
+                ),
+                child: Icon(
+                  isFace ? Icons.face_rounded : Icons.fingerprint_rounded,
+                  color: Colors.white,
+                  size: 36,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                isFace ? 'Enable Face ID login?' : 'Enable fingerprint login?',
+                style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.textPrimary, letterSpacing: -0.5),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Skip typing your password next time — your ${isFace ? 'face' : 'fingerprint'} is all you need.',
+                style: GoogleFonts.inter(fontSize: 14, color: AppColors.textSecondary, height: 1.5),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 28),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: onEnable,
+                  icon: Icon(isFace ? Icons.face_rounded : Icons.fingerprint_rounded, size: 20),
+                  label: Text('Enable ${isFace ? 'Face ID' : 'fingerprint'} login'),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    textStyle: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: onSkip,
+                child: Text(
+                  'Not now',
+                  style: GoogleFonts.inter(fontSize: 14, color: AppColors.textSecondary),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

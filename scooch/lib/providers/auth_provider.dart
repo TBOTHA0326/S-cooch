@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/user_profile.dart';
 import '../services/supabase_service.dart';
+import '../services/biometric_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   UserProfile? _profile;
@@ -9,6 +10,7 @@ class AuthProvider extends ChangeNotifier {
   String? _error;
   bool _onboardingComplete = false;
   int? _lastMilestoneShown;
+  bool _biometricEnabled = false;
 
   UserProfile? get profile => _profile;
   bool get loading => _loading;
@@ -16,12 +18,17 @@ class AuthProvider extends ChangeNotifier {
   bool get isAuthenticated => SupabaseService.isAuthenticated;
   bool get hasProfile => _profile != null;
   bool get onboardingComplete => _profile?.onboardingComplete ?? _onboardingComplete;
+  bool get biometricEnabled => _biometricEnabled;
 
   AuthProvider() {
     _init();
   }
 
   void _init() {
+    BiometricService.isEnabled().then((v) {
+      _biometricEnabled = v;
+      notifyListeners();
+    });
     SupabaseService.authStateChanges.listen((event) {
       if (event.event == AuthChangeEvent.signedIn) {
         _loadProfile();
@@ -87,6 +94,47 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  Future<bool> signInWithBiometrics() async {
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final passed = await BiometricService.authenticate(
+        "Confirm your identity to log in to S'cooch",
+      );
+      if (!passed) {
+        _loading = false;
+        notifyListeners();
+        return false;
+      }
+      final creds = await BiometricService.getCredentials();
+      if (creds == null) {
+        _error = 'Stored credentials not found. Please log in with your password.';
+        _loading = false;
+        notifyListeners();
+        return false;
+      }
+      return await signIn(creds.email, creds.password);
+    } catch (e) {
+      _error = e.toString();
+      _loading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> enableBiometricLogin(String email, String password) async {
+    await BiometricService.saveCredentials(email, password);
+    _biometricEnabled = true;
+    notifyListeners();
+  }
+
+  Future<void> disableBiometricLogin() async {
+    await BiometricService.disable();
+    _biometricEnabled = false;
+    notifyListeners();
   }
 
   Future<void> signOut() async {
